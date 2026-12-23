@@ -110,6 +110,7 @@ body {
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   100% {
     transform: translate(36px, -28px) scale(1.12);
   }
@@ -119,6 +120,7 @@ body {
   0% {
     opacity: 0.55;
   }
+
   100% {
     opacity: 1;
   }
@@ -346,9 +348,12 @@ body {
 }
 
 @keyframes shimmer {
-  0%, 60% {
+
+  0%,
+  60% {
     transform: translateX(-120%);
   }
+
   100% {
     transform: translateX(120%);
   }

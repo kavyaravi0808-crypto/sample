@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  // ---------------------------------------------------------------------------
+  // Canvas & DOM References
+  // ---------------------------------------------------------------------------
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -9,52 +12,80 @@
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
 
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
+  const CANVAS_WIDTH = 960;
+  const CANVAS_HEIGHT = 540;
+  const MAX_DELTA_TIME = 0.05; // Clamp dt (seconds) to avoid big jumps on tab switch
 
-  // Core game state
-  const state = {
-    mode: "title", // "title" | "playing"
-    score: 0,
-    lives: 3,
-    lastTime: 0,
-    elapsed: 0,
-  };
+  // ---------------------------------------------------------------------------
+  // Game State & Entities
+  // ---------------------------------------------------------------------------
+  let state = null;
+  let player = null;
+  let fireflies = [];
+  let animationFrameId = null;
 
-  // Input tracking
   const keys = new Set();
 
-  // Player fairy placeholder
-  const player = {
-    x: WIDTH / 2,
-    y: HEIGHT / 2,
-    radius: 16,
-    speed: 240,
-  };
-
-  // Ambient fireflies for the enchanted forest scene
-  const fireflies = Array.from({ length: 32 }, (_, i) => ({
-    x: (i * 97) % WIDTH,
-    y: (i * 61) % (HEIGHT - 90),
-    r: 1.5 + (i % 3) * 0.9,
-    speedX: (i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 4),
-    phase: i * 0.8,
-  }));
-
-  function updateHUD() {
-    scoreEl.textContent = String(state.score);
-    livesEl.textContent = String(state.lives);
+  // ---------------------------------------------------------------------------
+  // Setup & Initialization
+  // ---------------------------------------------------------------------------
+  function setupCanvas(width, height) {
+    canvas.width = width;
+    canvas.height = height;
+    ctx.imageSmoothingEnabled = true;
   }
 
-  function startGame() {
-    if (state.mode === "playing") return;
-    state.mode = "playing";
-    state.score = 0;
-    state.lives = 3;
-    player.x = WIDTH / 2;
-    player.y = HEIGHT / 2;
-    startOverlay.classList.add("is-hidden");
+  function createInitialState() {
+    return {
+      mode: "title", // "title" | "playing"
+      score: 0,
+      lives: 3,
+      elapsed: 0,
+      lastTimestamp: 0,
+    };
+  }
+
+  function createPlayer() {
+    return {
+      x: CANVAS_WIDTH / 2,
+      y: CANVAS_HEIGHT / 2,
+      radius: 16,
+      speed: 240,
+    };
+  }
+
+  function createFireflies(count) {
+    return Array.from({ length: count }, (_, i) => ({
+      x: (i * 97) % CANVAS_WIDTH,
+      y: (i * 61) % (CANVAS_HEIGHT - 90),
+      radius: 1.5 + (i % 3) * 0.9,
+      speedX: (i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 4),
+      phase: i * 0.8,
+    }));
+  }
+
+  function initGame() {
+    setupCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
+    state = createInitialState();
+    player = createPlayer();
+    fireflies = createFireflies(32);
+
+    bindEvents();
     updateHUD();
+
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+    }
+    animationFrameId = requestAnimationFrame(gameLoop);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Input & UI Controls
+  // ---------------------------------------------------------------------------
+  function bindEvents() {
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+    startButton.addEventListener("click", startGame);
   }
 
   function handleKeyDown(event) {
@@ -73,71 +104,110 @@
     keys.delete(event.key.toLowerCase());
   }
 
-  window.addEventListener("keydown", handleKeyDown);
-  window.addEventListener("keyup", handleKeyUp);
-  startButton.addEventListener("click", startGame);
+  function startGame() {
+    if (state.mode === "playing") return;
+    state.mode = "playing";
+    state.score = 0;
+    state.lives = 3;
+    player.x = CANVAS_WIDTH / 2;
+    player.y = CANVAS_HEIGHT / 2;
 
-  function update(dt) {
-    state.elapsed += dt;
+    startOverlay.classList.add("is-hidden");
+    updateHUD();
+  }
 
-    // Drift fireflies gently across the scene
+  function updateHUD() {
+    scoreEl.textContent = String(state.score);
+    livesEl.textContent = String(state.lives);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Update Logic
+  // ---------------------------------------------------------------------------
+  function updateFireflies(dt) {
     for (const fly of fireflies) {
       fly.x += fly.speedX * dt;
       fly.y += Math.sin(state.elapsed * 2 + fly.phase) * 12 * dt;
-      if (fly.x < -10) fly.x = WIDTH + 10;
-      if (fly.x > WIDTH + 10) fly.x = -10;
+
+      if (fly.x < -10) fly.x = CANVAS_WIDTH + 10;
+      if (fly.x > CANVAS_WIDTH + 10) fly.x = -10;
     }
+  }
 
-    if (state.mode !== "playing") return;
-
+  function getMovementVector() {
     let dx = 0;
     let dy = 0;
+
     if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
     if (keys.has("arrowright") || keys.has("d")) dx += 1;
     if (keys.has("arrowup") || keys.has("w")) dy -= 1;
     if (keys.has("arrowdown") || keys.has("s")) dy += 1;
 
+    // Normalize diagonal movement so speed stays consistent
     if (dx !== 0 && dy !== 0) {
       const inv = 1 / Math.SQRT2;
       dx *= inv;
       dy *= inv;
     }
 
+    return { dx, dy };
+  }
+
+  function clampToBounds(entity) {
+    entity.x = Math.max(entity.radius, Math.min(CANVAS_WIDTH - entity.radius, entity.x));
+    entity.y = Math.max(entity.radius, Math.min(CANVAS_HEIGHT - entity.radius, entity.y));
+  }
+
+  function updatePlayer(dt) {
+    const { dx, dy } = getMovementVector();
     player.x += dx * player.speed * dt;
     player.y += dy * player.speed * dt;
+    clampToBounds(player);
+  }
 
-    // Keep player inside the canvas bounds
-    player.x = Math.max(player.radius, Math.min(WIDTH - player.radius, player.x));
-    player.y = Math.max(player.radius, Math.min(HEIGHT - player.radius, player.y));
+  function update(dt) {
+    state.elapsed += dt;
+    updateFireflies(dt);
+
+    if (state.mode === "playing") {
+      updatePlayer(dt);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rendering Logic
+  // ---------------------------------------------------------------------------
+  function clearCanvas() {
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   }
 
   function drawBackground() {
-    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
     sky.addColorStop(0, "#0b1230");
     sky.addColorStop(0.5, "#1e1b4b");
     sky.addColorStop(1, "#0f3a42");
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // Subtle glowing moon
+    // Glowing moon
     ctx.save();
     ctx.fillStyle = "rgba(255, 243, 196, 0.92)";
     ctx.shadowColor = "rgba(255, 232, 160, 0.65)";
     ctx.shadowBlur = 40;
     ctx.beginPath();
-    ctx.arc(WIDTH - 135, 95, 38, 0, Math.PI * 2);
+    ctx.arc(CANVAS_WIDTH - 135, 95, 38, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // Distant forest silhouette
     ctx.fillStyle = "#0a1d26";
     ctx.beginPath();
-    ctx.moveTo(0, HEIGHT);
-    for (let x = 0; x <= WIDTH; x += 60) {
-      const hillY = HEIGHT - 72 - Math.sin(x * 0.015) * 18 - (x % 120 === 0 ? 12 : 0);
+    ctx.moveTo(0, CANVAS_HEIGHT);
+    for (let x = 0; x <= CANVAS_WIDTH; x += 60) {
+      const hillY = CANVAS_HEIGHT - 72 - Math.sin(x * 0.015) * 18 - (x % 120 === 0 ? 12 : 0);
       ctx.lineTo(x, hillY);
     }
-    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
     ctx.closePath();
     ctx.fill();
   }
@@ -147,15 +217,15 @@
       const alpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(state.elapsed * 3 + fly.phase));
       ctx.fillStyle = `rgba(255, 232, 140, ${alpha.toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(fly.x, fly.y, fly.r, 0, Math.PI * 2);
+      ctx.arc(fly.x, fly.y, fly.radius, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
   function drawPlayer() {
-    const hover = Math.sin(state.elapsed * 5) * 3;
+    const hoverOffset = Math.sin(state.elapsed * 5) * 3;
     const x = player.x;
-    const y = player.y + hover;
+    const y = player.y + hoverOffset;
 
     ctx.save();
     // Wings
@@ -176,21 +246,28 @@
   }
 
   function render() {
+    clearCanvas();
     drawBackground();
     drawFireflies();
     drawPlayer();
   }
 
-  function loop(timestamp) {
-    if (!state.lastTime) state.lastTime = timestamp;
-    const dt = Math.min((timestamp - state.lastTime) / 1000, 0.05);
-    state.lastTime = timestamp;
+  // ---------------------------------------------------------------------------
+  // Main Animation Loop
+  // ---------------------------------------------------------------------------
+  function gameLoop(timestamp) {
+    if (!state.lastTimestamp) {
+      state.lastTimestamp = timestamp;
+    }
+
+    const dt = Math.min((timestamp - state.lastTimestamp) / 1000, MAX_DELTA_TIME);
+    state.lastTimestamp = timestamp;
 
     update(dt);
     render();
-    requestAnimationFrame(loop);
+
+    animationFrameId = requestAnimationFrame(gameLoop);
   }
 
-  updateHUD();
-  requestAnimationFrame(loop);
+  initGame();
 })();
