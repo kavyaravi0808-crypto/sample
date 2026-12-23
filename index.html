@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fairy Rescue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700&family=Quicksand:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="magic-backdrop" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <div class="stars-layer"></div>
+  </div>
+
+  <main class="game-wrapper">
+    <header class="hud">
+      <div class="brand">
+        <span class="brand-crest" aria-hidden="true">✦</span>
+        <h1 class="hud-title">Fairy Rescue</h1>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Rescued</span>
+          <strong id="score">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Lives</span>
+          <strong id="lives">3</strong>
+        </div>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Fairy Rescue game canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+
+      <section id="startOverlay" class="start-overlay" aria-labelledby="heroTitle">
+        <div class="overlay-card">
+          <p class="eyebrow">Enchanted Forest Adventure</p>
+          <h2 id="heroTitle" class="hero-title">Fairy Rescue</h2>
+          <p class="hero-subtitle">
+            Guide the forest guardian through the twilight canopy and free the trapped fairies before darkness falls.
+          </p>
+
+          <button id="startButton" class="start-btn" type="button">
+            <span class="btn-glow" aria-hidden="true"></span>
+            <span class="btn-text">Start Game</span>
+          </button>
+
+          <section class="instructions" aria-label="Game Instructions">
+            <h3 class="instructions-title">Instructions</h3>
+            <ul class="instructions-list">
+              <li>
+                <span class="key-badge"><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd></span>
+                <span>Fly through the enchanted forest</span>
+              </li>
+              <li>
+                <span class="key-badge"><kbd>Enter</kbd></span>
+                <span>Quick-start your rescue mission</span>
+              </li>
+              <li>
+                <span class="key-badge">✦ Goal</span>
+                <span>Reach and rescue the lost fairies safely</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <p class="controls-hint">
+      Move with <kbd>Arrow Keys</kbd> or <kbd>WASD</kbd> &middot; Press <kbd>Enter</kbd> to begin
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
