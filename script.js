@@ -14,7 +14,21 @@
 
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
-  const MAX_DELTA_TIME = 0.05; // Clamp dt (seconds) to avoid big jumps on tab switch
+  const TILE_SIZE = 60; // 16 x 9 tiles = 960 x 540
+  const MAX_DELTA_TIME = 0.05;
+
+  // 1 = enchanted wall, 0 = walkable path
+  const MAZE_LAYOUT = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1],
+    [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
+    [1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
+    [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  ];
 
   // ---------------------------------------------------------------------------
   // Game State & Entities
@@ -47,18 +61,24 @@
 
   function createPlayer() {
     return {
-      x: CANVAS_WIDTH / 2,
-      y: CANVAS_HEIGHT / 2,
-      radius: 16,
-      speed: 240,
+      x: TILE_SIZE * 1.5,
+      y: TILE_SIZE * 1.5,
+      vx: 0,
+      vy: 0,
+      radius: 15,
+      maxSpeed: 230,
+      acceleration: 1450,
+      friction: 11,
+      facingX: 1,
+      trail: [],
     };
   }
 
   function createFireflies(count) {
     return Array.from({ length: count }, (_, i) => ({
       x: (i * 97) % CANVAS_WIDTH,
-      y: (i * 61) % (CANVAS_HEIGHT - 90),
-      radius: 1.5 + (i % 3) * 0.9,
+      y: (i * 61) % CANVAS_HEIGHT,
+      radius: 1.4 + (i % 3) * 0.8,
       speedX: (i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 4),
       phase: i * 0.8,
     }));
@@ -68,7 +88,7 @@
     setupCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     state = createInitialState();
     player = createPlayer();
-    fireflies = createFireflies(32);
+    fireflies = createFireflies(28);
 
     bindEvents();
     updateHUD();
@@ -85,6 +105,7 @@
   function bindEvents() {
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
   }
 
@@ -109,8 +130,7 @@
     state.mode = "playing";
     state.score = 0;
     state.lives = 3;
-    player.x = CANVAS_WIDTH / 2;
-    player.y = CANVAS_HEIGHT / 2;
+    player = createPlayer();
 
     startOverlay.classList.add("is-hidden");
     updateHUD();
@@ -119,6 +139,36 @@
   function updateHUD() {
     scoreEl.textContent = String(state.score);
     livesEl.textContent = String(state.lives);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Maze Collision Helpers
+  // ---------------------------------------------------------------------------
+  function isWallTile(col, row) {
+    if (
+      row < 0 ||
+      row >= MAZE_LAYOUT.length ||
+      col < 0 ||
+      col >= MAZE_LAYOUT[0].length
+    ) {
+      return true;
+    }
+    return MAZE_LAYOUT[row][col] === 1;
+  }
+
+  function collidesWithMaze(x, y, radius) {
+    // Check the 4 corners around the circular player hitbox for clean sliding
+    const left = Math.floor((x - radius) / TILE_SIZE);
+    const right = Math.floor((x + radius) / TILE_SIZE);
+    const top = Math.floor((y - radius) / TILE_SIZE);
+    const bottom = Math.floor((y + radius) / TILE_SIZE);
+
+    return (
+      isWallTile(left, top) ||
+      isWallTile(right, top) ||
+      isWallTile(left, bottom) ||
+      isWallTile(right, bottom)
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -143,7 +193,6 @@
     if (keys.has("arrowup") || keys.has("w")) dy -= 1;
     if (keys.has("arrowdown") || keys.has("s")) dy += 1;
 
-    // Normalize diagonal movement so speed stays consistent
     if (dx !== 0 && dy !== 0) {
       const inv = 1 / Math.SQRT2;
       dx *= inv;
@@ -153,16 +202,70 @@
     return { dx, dy };
   }
 
-  function clampToBounds(entity) {
+  function clampToCanvas(entity) {
     entity.x = Math.max(entity.radius, Math.min(CANVAS_WIDTH - entity.radius, entity.x));
     entity.y = Math.max(entity.radius, Math.min(CANVAS_HEIGHT - entity.radius, entity.y));
   }
 
   function updatePlayer(dt) {
     const { dx, dy } = getMovementVector();
-    player.x += dx * player.speed * dt;
-    player.y += dy * player.speed * dt;
-    clampToBounds(player);
+
+    if (dx !== 0 || dy !== 0) {
+      player.vx += dx * player.acceleration * dt;
+      player.vy += dy * player.acceleration * dt;
+
+      if (dx !== 0) {
+        player.facingX = dx > 0 ? 1 : -1;
+      }
+
+      // Clamp total speed
+      const speed = Math.hypot(player.vx, player.vy);
+      if (speed > player.maxSpeed) {
+        const scale = player.maxSpeed / speed;
+        player.vx *= scale;
+        player.vy *= scale;
+      }
+    } else {
+      // Smooth damping when keys are released
+      const damping = Math.exp(-player.friction * dt);
+      player.vx *= damping;
+      player.vy *= damping;
+
+      if (Math.abs(player.vx) < 2) player.vx = 0;
+      if (Math.abs(player.vy) < 2) player.vy = 0;
+    }
+
+    // Axis-separated movement for smooth wall sliding
+    const nextX = player.x + player.vx * dt;
+    if (!collidesWithMaze(nextX, player.y, player.radius)) {
+      player.x = nextX;
+    } else {
+      player.vx = 0;
+    }
+
+    const nextY = player.y + player.vy * dt;
+    if (!collidesWithMaze(player.x, nextY, player.radius)) {
+      player.y = nextY;
+    } else {
+      player.vy = 0;
+    }
+
+    clampToCanvas(player);
+
+    // Update subtle sparkle trail while moving
+    if (Math.hypot(player.vx, player.vy) > 25) {
+      player.trail.push({ x: player.x, y: player.y, life: 0.35 });
+      if (player.trail.length > 14) {
+        player.trail.shift();
+      }
+    }
+
+    for (let i = player.trail.length - 1; i >= 0; i--) {
+      player.trail[i].life -= dt;
+      if (player.trail[i].life <= 0) {
+        player.trail.splice(i, 1);
+      }
+    }
   }
 
   function update(dt) {
@@ -184,37 +287,42 @@
   function drawBackground() {
     const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
     sky.addColorStop(0, "#0b1230");
-    sky.addColorStop(0.5, "#1e1b4b");
-    sky.addColorStop(1, "#0f3a42");
+    sky.addColorStop(0.5, "#171c42");
+    sky.addColorStop(1, "#0d2e38");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
 
-    // Glowing moon
-    ctx.save();
-    ctx.fillStyle = "rgba(255, 243, 196, 0.92)";
-    ctx.shadowColor = "rgba(255, 232, 160, 0.65)";
-    ctx.shadowBlur = 40;
-    ctx.beginPath();
-    ctx.arc(CANVAS_WIDTH - 135, 95, 38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  function drawMaze() {
+    for (let row = 0; row < MAZE_LAYOUT.length; row++) {
+      for (let col = 0; col < MAZE_LAYOUT[row].length; col++) {
+        if (MAZE_LAYOUT[row][col] !== 1) continue;
 
-    // Distant forest silhouette
-    ctx.fillStyle = "#0a1d26";
-    ctx.beginPath();
-    ctx.moveTo(0, CANVAS_HEIGHT);
-    for (let x = 0; x <= CANVAS_WIDTH; x += 60) {
-      const hillY = CANVAS_HEIGHT - 72 - Math.sin(x * 0.015) * 18 - (x % 120 === 0 ? 12 : 0);
-      ctx.lineTo(x, hillY);
+        const x = col * TILE_SIZE;
+        const y = row * TILE_SIZE;
+
+        // Enchanted moss-stone wall block
+        const wallGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
+        wallGrad.addColorStop(0, "#2b3b5f");
+        wallGrad.addColorStop(1, "#18233d");
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+        // Glowing mint rim along top edge
+        ctx.fillStyle = "rgba(126, 249, 200, 0.28)";
+        ctx.fillRect(x + 4, y + 3, TILE_SIZE - 8, 4);
+
+        // Subtle inner bevel border
+        ctx.strokeStyle = "rgba(255, 224, 138, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+      }
     }
-    ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
-    ctx.closePath();
-    ctx.fill();
   }
 
   function drawFireflies() {
     for (const fly of fireflies) {
-      const alpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(state.elapsed * 3 + fly.phase));
+      const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.elapsed * 3 + fly.phase));
       ctx.fillStyle = `rgba(255, 232, 140, ${alpha.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(fly.x, fly.y, fly.radius, 0, Math.PI * 2);
@@ -222,33 +330,84 @@
     }
   }
 
+  function drawPlayerTrail() {
+    for (const spark of player.trail) {
+      const alpha = Math.max(0, spark.life / 0.35) * 0.55;
+      const r = 2 + (spark.life / 0.35) * 4;
+      ctx.fillStyle = `rgba(126, 249, 200, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(spark.x, spark.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawPlayer() {
-    const hoverOffset = Math.sin(state.elapsed * 5) * 3;
+    const hoverOffset = Math.sin(state.elapsed * 6) * 2.5;
+    const wingFlap = Math.sin(state.elapsed * 18) * 0.28;
     const x = player.x;
     const y = player.y + hoverOffset;
 
     ctx.save();
-    // Wings
-    ctx.fillStyle = "rgba(170, 245, 255, 0.58)";
+    ctx.translate(x, y);
+
+    // Outer magical aura
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+    aura.addColorStop(0, "rgba(126, 249, 200, 0.45)");
+    aura.addColorStop(1, "rgba(126, 249, 200, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.ellipse(x - 14, y - 4, 14, 7, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(x + 14, y - 4, 14, 7, 0.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glow & core body
-    ctx.shadowColor = "#7ef9c8";
-    ctx.shadowBlur = 22;
-    ctx.fillStyle = "#fff6cc";
+    // Fluttering fairy wings
+    ctx.fillStyle = "rgba(182, 245, 255, 0.72)";
+    ctx.save();
+    ctx.rotate(-0.45 + wingFlap);
     ctx.beginPath();
-    ctx.arc(x, y, player.radius * 0.65, 0, Math.PI * 2);
+    ctx.ellipse(-11, -3, 12, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(0.45 - wingFlap);
+    ctx.beginPath();
+    ctx.ellipse(11, -3, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Fairy cloak / dress silhouette
+    ctx.fillStyle = "#c59bff";
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(-9, 12);
+    ctx.lineTo(9, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing head / core
+    ctx.shadowColor = "#ffe08a";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#fff6cf";
+    ctx.beginPath();
+    ctx.arc(0, -4, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny facing eye accent
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#1b1035";
+    ctx.beginPath();
+    ctx.arc(player.facingX * 2.5, -4, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
   function render() {
     clearCanvas();
     drawBackground();
+    drawMaze();
     drawFireflies();
+    drawPlayerTrail();
     drawPlayer();
   }
 
