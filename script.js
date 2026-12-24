@@ -34,6 +34,7 @@
     {
       name: "Level 1: Enchanted Forest",
       eyebrow: "Enchanted Forest Cleared",
+      theme: "forest",
       start: { col: 1, row: 1 },
       goal: { col: 14, row: 7 },
       fairies: [
@@ -56,6 +57,7 @@
     {
       name: "Level 2: Magical Switches",
       eyebrow: "Magical Switches Cleared",
+      theme: "forest",
       timeLimit: 75, // seconds
       maxEnergy: 100,
       moveEnergyDrain: 2.2, // per second while moving
@@ -85,6 +87,41 @@
         [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
         [1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1],
         [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ],
+    },
+    {
+      name: "Level 3: Crystal Cave",
+      eyebrow: "Crystal Cave Conquered",
+      theme: "cave",
+      timeLimit: 90,
+      maxEnergy: 120,
+      moveEnergyDrain: 2.0,
+      switchEnergyCost: 8,
+      start: { col: 1, row: 7 },
+      goal: { col: 14, row: 1 },
+      fairies: [
+        { col: 3, row: 1, color: "#6ef3ff", wing: "rgba(182, 248, 255, 0.8)" },
+        { col: 8, row: 4, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.8)" },
+        { col: 13, row: 6, color: "#c59bff", wing: "rgba(222, 204, 255, 0.8)" },
+      ],
+      switches: [
+        { id: "cyan", col: 5, row: 7, color: "#6ef3ff" },
+        { id: "violet", col: 10, row: 2, color: "#c59bff" },
+      ],
+      barriers: [
+        { id: "cyan", col: 7, row: 1, color: "#6ef3ff" },
+        { id: "violet", col: 13, row: 1, color: "#c59bff" },
+      ],
+      layout: [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1],
+        [1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1],
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       ],
     },
@@ -575,50 +612,132 @@
   }
 
   function drawBackground() {
+    const theme = LEVELS[currentLevelIndex].theme || "forest";
     const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-    sky.addColorStop(0, "#0b1230");
-    sky.addColorStop(0.5, "#171c42");
-    sky.addColorStop(1, "#0d2e38");
+
+    if (theme === "cave") {
+      sky.addColorStop(0, "#050612");
+      sky.addColorStop(0.5, "#120c29");
+      sky.addColorStop(1, "#081c2c");
+    } else {
+      sky.addColorStop(0, "#0b1230");
+      sky.addColorStop(0.5, "#171c42");
+      sky.addColorStop(1, "#0d2e38");
+    }
+
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   }
 
+  function drawCrystalCluster(cx, cy, color, phase) {
+    const pulse = 0.75 + 0.25 * Math.sin(state.elapsed * 2.6 + phase);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10 * pulse;
+    ctx.globalAlpha = 0.78 * pulse;
+
+    // Three jagged crystal shards
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(5, 4);
+    ctx.lineTo(-5, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(-7, -5);
+    ctx.lineTo(-2, 5);
+    ctx.lineTo(-9, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(7, -4);
+    ctx.lineTo(10, 5);
+    ctx.lineTo(2, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawMaze() {
+    const isCave = LEVELS[currentLevelIndex].theme === "cave";
+
     for (let row = 0; row < MAZE_LAYOUT.length; row++) {
       for (let col = 0; col < MAZE_LAYOUT[row].length; col++) {
         const x = col * TILE_SIZE;
         const y = row * TILE_SIZE;
 
         if (MAZE_LAYOUT[row][col] === 1) {
-          // Enchanted moss-stone wall block
           const wallGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
-          wallGrad.addColorStop(0, "#2f4169");
-          wallGrad.addColorStop(1, "#18233d");
+          if (isCave) {
+            wallGrad.addColorStop(0, "#291e4a");
+            wallGrad.addColorStop(1, "#120d26");
+          } else {
+            wallGrad.addColorStop(0, "#2f4169");
+            wallGrad.addColorStop(1, "#18233d");
+          }
           ctx.fillStyle = wallGrad;
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
-          // Glowing mint moss rim along top edge
-          ctx.fillStyle = "rgba(126, 249, 200, 0.34)";
+          // Glowing rim along top edge
+          ctx.fillStyle = isCave
+            ? "rgba(110, 243, 255, 0.36)"
+            : "rgba(126, 249, 200, 0.34)";
           ctx.fillRect(x + 4, y + 3, TILE_SIZE - 8, 4);
 
-          // Subtle golden rune border
-          ctx.strokeStyle = "rgba(255, 224, 138, 0.18)";
+          // Subtle inner border
+          ctx.strokeStyle = isCave
+            ? "rgba(197, 155, 255, 0.25)"
+            : "rgba(255, 224, 138, 0.18)";
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
-        } else {
-          // Subtle forest pathway tile
-          ctx.fillStyle =
-            (row + col) % 2 === 0
-              ? "rgba(24, 42, 68, 0.55)"
-              : "rgba(20, 35, 58, 0.45)";
-          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
-          // Soft pebble / moss detail on alternate tiles
-          if ((row * 3 + col * 5) % 4 === 0) {
-            ctx.fillStyle = "rgba(126, 249, 200, 0.08)";
-            ctx.beginPath();
-            ctx.arc(x + TILE_SIZE * 0.5, y + TILE_SIZE * 0.5, 4, 0, Math.PI * 2);
-            ctx.fill();
+          // Crystal decorations on select cave walls
+          if (isCave && (row * 7 + col * 3) % 5 === 0) {
+            const crystalColor = (row + col) % 2 === 0 ? "#6ef3ff" : "#c59bff";
+            drawCrystalCluster(
+              x + TILE_SIZE * 0.5,
+              y + TILE_SIZE * 0.52,
+              crystalColor,
+              row * 0.9 + col * 0.6
+            );
+          }
+        } else {
+          // Pathway tiles
+          if (isCave) {
+            ctx.fillStyle =
+              (row + col) % 2 === 0
+                ? "rgba(20, 24, 58, 0.65)"
+                : "rgba(14, 18, 44, 0.55)";
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+            // Bioluminescent glowing dot along cave pathways
+            if ((row * 3 + col * 5) % 3 === 0) {
+              ctx.fillStyle =
+                (row + col) % 2 === 0
+                  ? "rgba(110, 243, 255, 0.16)"
+                  : "rgba(197, 155, 255, 0.16)";
+              ctx.beginPath();
+              ctx.arc(x + TILE_SIZE * 0.5, y + TILE_SIZE * 0.5, 5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            ctx.fillStyle =
+              (row + col) % 2 === 0
+                ? "rgba(24, 42, 68, 0.55)"
+                : "rgba(20, 35, 58, 0.45)";
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+            if ((row * 3 + col * 5) % 4 === 0) {
+              ctx.fillStyle = "rgba(126, 249, 200, 0.08)";
+              ctx.beginPath();
+              ctx.arc(x + TILE_SIZE * 0.5, y + TILE_SIZE * 0.5, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       }
@@ -923,6 +1042,26 @@
     }
   }
 
+  function drawCaveLighting() {
+    if (LEVELS[currentLevelIndex].theme !== "cave") return;
+
+    ctx.save();
+    const light = ctx.createRadialGradient(
+      player.x,
+      player.y,
+      36,
+      player.x,
+      player.y,
+      320
+    );
+    light.addColorStop(0, "rgba(110, 243, 255, 0.08)");
+    light.addColorStop(0.5, "rgba(10, 8, 28, 0.28)");
+    light.addColorStop(1, "rgba(4, 4, 16, 0.62)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.restore();
+  }
+
   function render() {
     clearCanvas();
     drawBackground();
@@ -935,6 +1074,7 @@
     drawFairies();
     drawPlayerTrail();
     drawPlayer();
+    drawCaveLighting();
   }
 
   // ---------------------------------------------------------------------------
