@@ -32,6 +32,14 @@
           <span class="stat-label">Rescued</span>
           <strong id="score">0</strong>
         </div>
+        <div class="stat-pill" id="timerPill" hidden>
+          <span class="stat-label">Time</span>
+          <strong id="timer">75s</strong>
+        </div>
+        <div class="stat-pill" id="energyPill" hidden>
+          <span class="stat-label">Energy</span>
+          <strong id="energy">100</strong>
+        </div>
         <div class="stat-pill">
           <span class="stat-label">Lives</span>
           <strong id="lives">3</strong>
@@ -87,6 +95,20 @@
           <button id="nextLevelButton" class="start-btn" type="button">
             <span class="btn-glow" aria-hidden="true"></span>
             <span class="btn-text">Next Level</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="gameOverOverlay" class="start-overlay is-hidden" aria-labelledby="gameOverTitle">
+        <div class="overlay-card">
+          <p id="gameOverEyebrow" class="eyebrow">Level Failed</p>
+          <h2 id="gameOverTitle" class="hero-title">Try Again</h2>
+          <p id="gameOverMessage" class="hero-subtitle">
+            You ran out of time before rescuing the fairies.
+          </p>
+          <button id="retryButton" class="start-btn" type="button">
+            <span class="btn-glow" aria-hidden="true"></span>
+            <span class="btn-text">Retry Level</span>
           </button>
         </div>
       </section>

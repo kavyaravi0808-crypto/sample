@@ -9,6 +9,10 @@
 
   const scoreEl = document.getElementById("score");
   const livesEl = document.getElementById("lives");
+  const timerPillEl = document.getElementById("timerPill");
+  const timerEl = document.getElementById("timer");
+  const energyPillEl = document.getElementById("energyPill");
+  const energyEl = document.getElementById("energy");
   const levelTagEl = document.getElementById("levelTag");
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
@@ -17,6 +21,9 @@
   const completeTitleEl = document.getElementById("completeTitle");
   const completeMessageEl = document.getElementById("completeMessage");
   const nextLevelButton = document.getElementById("nextLevelButton");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const gameOverMessageEl = document.getElementById("gameOverMessage");
+  const retryButton = document.getElementById("retryButton");
 
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
@@ -49,6 +56,10 @@
     {
       name: "Level 2: Magical Switches",
       eyebrow: "Magical Switches Cleared",
+      timeLimit: 75, // seconds
+      maxEnergy: 100,
+      moveEnergyDrain: 2.2, // per second while moving
+      switchEnergyCost: 8, // per switch activated
       start: { col: 1, row: 1 },
       goal: { col: 14, row: 7 },
       fairies: [
@@ -109,9 +120,11 @@
 
   function createInitialState() {
     return {
-      mode: "title", // "title" | "playing"
+      mode: "title", // "title" | "playing" | "complete" | "gameover"
       score: 0,
       lives: 3,
+      timeLeft: null,
+      energy: null,
       elapsed: 0,
       lastTimestamp: 0,
     };
@@ -201,12 +214,26 @@
 
     state.score = 0;
     state.lives = 3;
+    state.timeLeft = typeof level.timeLimit === "number" ? level.timeLimit : null;
+    state.energy = typeof level.maxEnergy === "number" ? level.maxEnergy : null;
     player = createPlayer();
     fairies = createFairies();
     switches = createSwitches(level.switches);
     barriers = createBarriers(level.barriers);
     levelTagEl.textContent = level.name;
     updateHUD();
+  }
+
+  function retryLevel() {
+    loadLevel(currentLevelIndex);
+    state.mode = "playing";
+    gameOverOverlay.classList.add("is-hidden");
+  }
+
+  function triggerGameOver(reason) {
+    state.mode = "gameover";
+    gameOverMessageEl.textContent = reason;
+    gameOverOverlay.classList.remove("is-hidden");
   }
 
   function advanceToNextLevel() {
@@ -223,6 +250,7 @@
     window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
     nextLevelButton.addEventListener("click", advanceToNextLevel);
+    retryButton.addEventListener("click", retryLevel);
   }
 
   function handleKeyDown(event) {
@@ -237,6 +265,8 @@
         startGame();
       } else if (state.mode === "complete") {
         advanceToNextLevel();
+      } else if (state.mode === "gameover") {
+        retryLevel();
       }
     }
   }
@@ -250,11 +280,26 @@
     state.mode = "playing";
     startOverlay.classList.add("is-hidden");
     levelCompleteOverlay.classList.add("is-hidden");
+    gameOverOverlay.classList.add("is-hidden");
   }
 
   function updateHUD() {
     scoreEl.textContent = `${state.score} / ${fairies.length}`;
     livesEl.textContent = String(state.lives);
+
+    if (state.timeLeft !== null) {
+      timerPillEl.hidden = false;
+      timerEl.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    } else {
+      timerPillEl.hidden = true;
+    }
+
+    if (state.energy !== null) {
+      energyPillEl.hidden = false;
+      energyEl.textContent = String(Math.max(0, Math.round(state.energy)));
+    } else {
+      energyPillEl.hidden = true;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -455,6 +500,10 @@
 
       if (!sw.activated && Math.hypot(player.x - sx, player.y - sy) < 26) {
         sw.activated = true;
+        const level = LEVELS[currentLevelIndex];
+        if (state.energy !== null && typeof level.switchEnergyCost === "number") {
+          state.energy = Math.max(0, state.energy - level.switchEnergyCost);
+        }
         for (const barrier of barriers) {
           if (barrier.id === sw.id) {
             barrier.open = true;
@@ -472,6 +521,38 @@
     }
   }
 
+  function updateResources(dt) {
+    const level = LEVELS[currentLevelIndex];
+    let changed = false;
+
+    if (state.timeLeft !== null) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      changed = true;
+      if (state.timeLeft <= 0) {
+        updateHUD();
+        triggerGameOver("Time ran out before both fairies reached the rescue portal.");
+        return;
+      }
+    }
+
+    if (state.energy !== null) {
+      const moving = Math.hypot(player.vx, player.vy) > 15;
+      if (moving && typeof level.moveEnergyDrain === "number") {
+        state.energy = Math.max(0, state.energy - level.moveEnergyDrain * dt);
+        changed = true;
+      }
+      if (state.energy <= 0) {
+        updateHUD();
+        triggerGameOver("Your magical energy was depleted. Conserve your flight and try again!");
+        return;
+      }
+    }
+
+    if (changed) {
+      updateHUD();
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     updateFireflies(dt);
@@ -480,6 +561,9 @@
       updatePlayer(dt);
       updateSwitchesAndBarriers(dt);
       updateFairies(dt);
+      if (state.mode === "playing") {
+        updateResources(dt);
+      }
     }
   }
 
