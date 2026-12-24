@@ -89,10 +89,15 @@
             Explore the beginner-friendly forest maze, free the trapped fairy, and guide her safely to the golden rescue portal.
           </p>
 
-          <button id="startButton" class="start-btn" type="button">
-            <span class="btn-glow" aria-hidden="true"></span>
-            <span class="btn-text">Start Game</span>
-          </button>
+          <div class="overlay-actions">
+            <button id="startButton" class="start-btn" type="button">
+              <span class="btn-glow" aria-hidden="true"></span>
+              <span class="btn-text">Start Game</span>
+            </button>
+            <button id="levelSelectButton" class="sound-btn menu-btn" type="button">
+              <span>Select Level</span>
+            </button>
+          </div>
 
           <section class="instructions" aria-label="Game Instructions">
             <h3 class="instructions-title">How to Play</h3>
@@ -111,6 +116,19 @@
               </li>
             </ul>
           </section>
+        </div>
+      </section>
+
+      <section id="levelSelectOverlay" class="start-overlay is-hidden" aria-labelledby="levelSelectTitle">
+        <div class="overlay-card">
+          <p class="eyebrow">Choose Your Realm</p>
+          <h2 id="levelSelectTitle" class="hero-title">Select Level</h2>
+          <div id="levelGrid" class="level-grid" aria-label="Level list"></div>
+          <div class="overlay-actions">
+            <button id="backToMenuButton" class="sound-btn menu-btn" type="button">
+              <span>← Back to Menu</span>
+            </button>
+          </div>
         </div>
       </section>
 

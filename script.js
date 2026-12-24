@@ -21,6 +21,10 @@
   const levelTagEl = document.getElementById("levelTag");
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
+  const levelSelectButton = document.getElementById("levelSelectButton");
+  const levelSelectOverlay = document.getElementById("levelSelectOverlay");
+  const levelGridEl = document.getElementById("levelGrid");
+  const backToMenuButton = document.getElementById("backToMenuButton");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const completeCardEl = document.getElementById("completeCard");
   const completeEyebrowEl = document.getElementById("completeEyebrow");
@@ -365,6 +369,8 @@
   ];
 
   let currentLevelIndex = 0;
+  let unlockedMaxLevel = 0;
+  const completedLevels = new Set();
   let START_TILE = LEVELS[0].start;
   let GOAL_TILE = LEVELS[0].goal;
   let FAIRY_SPAWNS = LEVELS[0].fairies;
@@ -568,11 +574,61 @@
     gameOverOverlay.classList.remove("is-hidden");
   }
 
+  function renderLevelSelect() {
+    levelGridEl.innerHTML = "";
+    LEVELS.forEach((level, idx) => {
+      const isUnlocked = idx <= unlockedMaxLevel;
+      const isDone = completedLevels.has(idx);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-card" + (isDone ? " is-completed" : "");
+      btn.disabled = !isUnlocked;
+
+      const title = document.createElement("span");
+      title.className = "level-card-title";
+      title.textContent = level.name;
+
+      const status = document.createElement("span");
+      status.className = "level-card-status";
+      status.textContent = isDone
+        ? "✓ Completed"
+        : isUnlocked
+          ? "▶ Unlocked"
+          : "🔒 Locked";
+
+      btn.appendChild(title);
+      btn.appendChild(status);
+      if (isUnlocked) {
+        btn.addEventListener("click", () => {
+          ensureAudio();
+          startMusic();
+          loadLevel(idx, idx === 0);
+          state.mode = "playing";
+          levelSelectOverlay.classList.add("is-hidden");
+          startOverlay.classList.add("is-hidden");
+        });
+      }
+      levelGridEl.appendChild(btn);
+    });
+  }
+
+  function openLevelSelect() {
+    renderLevelSelect();
+    startOverlay.classList.add("is-hidden");
+    levelSelectOverlay.classList.remove("is-hidden");
+  }
+
+  function closeLevelSelect() {
+    levelSelectOverlay.classList.add("is-hidden");
+    startOverlay.classList.remove("is-hidden");
+  }
+
   function returnToMainMenu() {
     state.mode = "title";
     keys.clear();
     completeCardEl.classList.remove("is-grand-victory");
     levelCompleteOverlay.classList.add("is-hidden");
+    levelSelectOverlay.classList.add("is-hidden");
     gameOverOverlay.classList.add("is-hidden");
     pauseOverlay.classList.add("is-hidden");
     startOverlay.classList.remove("is-hidden");
@@ -617,6 +673,8 @@
     window.addEventListener("keyup", handleKeyUp);
     window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
+    levelSelectButton.addEventListener("click", openLevelSelect);
+    backToMenuButton.addEventListener("click", closeLevelSelect);
     nextLevelButton.addEventListener("click", advanceToNextLevel);
     completeMenuButton.addEventListener("click", returnToMainMenu);
     retryButton.addEventListener("click", retryLevel);
@@ -885,6 +943,10 @@
 
         if (!state.levelCompleted && state.score >= fairies.length) {
           state.levelCompleted = true;
+          completedLevels.add(currentLevelIndex);
+          if (currentLevelIndex + 1 < LEVELS.length) {
+            unlockedMaxLevel = Math.max(unlockedMaxLevel, currentLevelIndex + 1);
+          }
           state.points += 250;
           state.totalFairiesRescued += state.score;
           state.levelsCompletedCount += 1;
