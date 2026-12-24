@@ -32,6 +32,8 @@
       fairies: [
         { col: 7, row: 3, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" },
       ],
+      switches: [],
+      barriers: [],
       layout: [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -52,6 +54,14 @@
       fairies: [
         { col: 5, row: 1, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.78)" },
         { col: 10, row: 5, color: "#c59bff", wing: "rgba(222, 204, 255, 0.78)" },
+      ],
+      switches: [
+        { id: "aqua", col: 3, row: 7, color: "#7ef9c8" },
+        { id: "rose", col: 12, row: 3, color: "#ff9ed2" },
+      ],
+      barriers: [
+        { id: "aqua", col: 6, row: 7, color: "#7ef9c8" },
+        { id: "rose", col: 14, row: 6, color: "#ff9ed2" },
       ],
       layout: [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -79,6 +89,8 @@
   let state = null;
   let player = null;
   let fairies = [];
+  let switches = [];
+  let barriers = [];
   let fireflies = [];
   let animationFrameId = null;
 
@@ -130,6 +142,22 @@
     }));
   }
 
+  function createSwitches(defs) {
+    return (defs || []).map((s) => ({
+      ...s,
+      activated: false,
+      glow: 0,
+    }));
+  }
+
+  function createBarriers(defs) {
+    return (defs || []).map((b) => ({
+      ...b,
+      open: false,
+      openProgress: 0, // 0 = closed, 1 = fully open
+    }));
+  }
+
   function createFireflies(count) {
     return Array.from({ length: count }, (_, i) => ({
       x: (i * 97) % CANVAS_WIDTH,
@@ -145,6 +173,8 @@
     state = createInitialState();
     player = createPlayer();
     fairies = createFairies();
+    switches = createSwitches(LEVELS[0].switches);
+    barriers = createBarriers(LEVELS[0].barriers);
     fireflies = createFireflies(28);
 
     bindEvents();
@@ -171,6 +201,8 @@
     state.lives = 3;
     player = createPlayer();
     fairies = createFairies();
+    switches = createSwitches(level.switches);
+    barriers = createBarriers(level.barriers);
     levelTagEl.textContent = level.name;
     updateHUD();
   }
@@ -235,7 +267,11 @@
     ) {
       return true;
     }
-    return MAZE_LAYOUT[row][col] === 1;
+    if (MAZE_LAYOUT[row][col] === 1) {
+      return true;
+    }
+    // Block movement through any closed magical barrier
+    return barriers.some((b) => !b.open && b.col === col && b.row === row);
   }
 
   function collidesWithMaze(x, y, radius) {
@@ -410,12 +446,37 @@
     }
   }
 
+  function updateSwitchesAndBarriers(dt) {
+    for (const sw of switches) {
+      const sx = (sw.col + 0.5) * TILE_SIZE;
+      const sy = (sw.row + 0.5) * TILE_SIZE;
+
+      if (!sw.activated && Math.hypot(player.x - sx, player.y - sy) < 26) {
+        sw.activated = true;
+        for (const barrier of barriers) {
+          if (barrier.id === sw.id) {
+            barrier.open = true;
+          }
+        }
+      }
+
+      const targetGlow = sw.activated ? 1 : 0;
+      sw.glow += (targetGlow - sw.glow) * Math.min(1, 6 * dt);
+    }
+
+    for (const barrier of barriers) {
+      const targetOpen = barrier.open ? 1 : 0;
+      barrier.openProgress += (targetOpen - barrier.openProgress) * Math.min(1, 4.5 * dt);
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     updateFireflies(dt);
 
     if (state.mode === "playing") {
       updatePlayer(dt);
+      updateSwitchesAndBarriers(dt);
       updateFairies(dt);
     }
   }
@@ -696,10 +757,92 @@
     }
   }
 
+  function drawSwitches() {
+    for (const sw of switches) {
+      const cx = (sw.col + 0.5) * TILE_SIZE;
+      const cy = (sw.row + 0.5) * TILE_SIZE;
+      const pulse = 1 + Math.sin(state.elapsed * (sw.activated ? 6 : 3.5)) * 0.08;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Outer rune pad glow
+      const glowRadius = (18 + sw.glow * 10) * pulse;
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, glowRadius);
+      aura.addColorStop(0, sw.color);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = sw.activated ? 0.65 : 0.35;
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Rotating diamond crystal rune
+      ctx.rotate(state.elapsed * (sw.activated ? 1.8 : 0.6));
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(-11, -11, 22, 22);
+
+      ctx.fillStyle = sw.activated ? "#fffbe6" : sw.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, sw.activated ? 6 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawBarriers() {
+    for (const b of barriers) {
+      if (b.openProgress >= 0.98) continue;
+
+      const x = b.col * TILE_SIZE;
+      const y = b.row * TILE_SIZE;
+      const alpha = 1 - b.openProgress;
+      const shimmer = 0.7 + 0.3 * Math.sin(state.elapsed * 7);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Energy field fill
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = alpha * 0.25 * shimmer;
+      ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+
+      // Retracting glowing energy bars
+      ctx.globalAlpha = alpha * shimmer;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 12;
+
+      const inset = 10 + b.openProgress * 22;
+      for (let i = 0; i < 3; i++) {
+        const barY = y + inset + i * ((TILE_SIZE - inset * 2) / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + 6, barY);
+        ctx.lineTo(x + TILE_SIZE - 6, barY);
+        ctx.stroke();
+      }
+
+      // Lock emblem in center while closed
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fff8e6";
+      ctx.beginPath();
+      ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 5.5 * (1 - b.openProgress), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     clearCanvas();
     drawBackground();
     drawMaze();
+    drawSwitches();
+    drawBarriers();
     drawStartMarker();
     drawGoalMarker();
     drawFireflies();
