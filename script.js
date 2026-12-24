@@ -113,6 +113,35 @@
         { id: "cyan", col: 7, row: 1, color: "#6ef3ff" },
         { id: "violet", col: 13, row: 1, color: "#c59bff" },
       ],
+      obstacles: [
+        {
+          color: "#ff6b9d",
+          radius: 14,
+          speed: 115,
+          path: [
+            { col: 1, row: 1 },
+            { col: 1, row: 5 },
+          ],
+        },
+        {
+          color: "#ffb347",
+          radius: 14,
+          speed: 130,
+          path: [
+            { col: 7, row: 3 },
+            { col: 14, row: 3 },
+          ],
+        },
+        {
+          color: "#ff5e7e",
+          radius: 14,
+          speed: 110,
+          path: [
+            { col: 10, row: 5 },
+            { col: 14, row: 5 },
+          ],
+        },
+      ],
       layout: [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -141,6 +170,7 @@
   let fairies = [];
   let switches = [];
   let barriers = [];
+  let obstacles = [];
   let fireflies = [];
   let animationFrameId = null;
 
@@ -210,6 +240,26 @@
     }));
   }
 
+  function createObstacles(defs) {
+    return (defs || []).map((o, i) => {
+      const start = o.path[0];
+      return {
+        color: o.color,
+        radius: o.radius || 14,
+        speed: o.speed || 110,
+        path: o.path.map((pt) => ({
+          x: (pt.col + 0.5) * TILE_SIZE,
+          y: (pt.row + 0.5) * TILE_SIZE,
+        })),
+        x: (start.col + 0.5) * TILE_SIZE,
+        y: (start.row + 0.5) * TILE_SIZE,
+        targetIndex: 1,
+        dir: 1,
+        phase: i * 1.3,
+      };
+    });
+  }
+
   function createFireflies(count) {
     return Array.from({ length: count }, (_, i) => ({
       x: (i * 97) % CANVAS_WIDTH,
@@ -227,6 +277,7 @@
     fairies = createFairies();
     switches = createSwitches(LEVELS[0].switches);
     barriers = createBarriers(LEVELS[0].barriers);
+    obstacles = createObstacles(LEVELS[0].obstacles);
     fireflies = createFireflies(28);
 
     bindEvents();
@@ -257,6 +308,7 @@
     fairies = createFairies();
     switches = createSwitches(level.switches);
     barriers = createBarriers(level.barriers);
+    obstacles = createObstacles(level.obstacles);
     levelTagEl.textContent = level.name;
     updateHUD();
   }
@@ -590,6 +642,51 @@
     }
   }
 
+  function updateObstacles(dt) {
+    for (const obs of obstacles) {
+      if (obs.path.length < 2) continue;
+      const target = obs.path[obs.targetIndex];
+      const dx = target.x - obs.x;
+      const dy = target.y - obs.y;
+      const dist = Math.hypot(dx, dy);
+      const step = obs.speed * dt;
+
+      if (dist <= step) {
+        obs.x = target.x;
+        obs.y = target.y;
+        let next = obs.targetIndex + obs.dir;
+        if (next >= obs.path.length || next < 0) {
+          obs.dir *= -1;
+          next = obs.targetIndex + obs.dir;
+        }
+        obs.targetIndex = next;
+      } else {
+        obs.x += (dx / dist) * step;
+        obs.y += (dy / dist) * step;
+      }
+
+      // Check collision with player
+      const playerDist = Math.hypot(player.x - obs.x, player.y - obs.y);
+      if (playerDist < player.radius + obs.radius - 4) {
+        state.lives -= 1;
+        updateHUD();
+
+        if (state.lives <= 0) {
+          triggerGameOver("You collided with a dark crystal sentinel! Try again.");
+          return;
+        }
+
+        // Reset player to level start position
+        player.x = (START_TILE.col + 0.5) * TILE_SIZE;
+        player.y = (START_TILE.row + 0.5) * TILE_SIZE;
+        player.vx = 0;
+        player.vy = 0;
+        player.trail = [];
+        return;
+      }
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     updateFireflies(dt);
@@ -597,7 +694,10 @@
     if (state.mode === "playing") {
       updatePlayer(dt);
       updateSwitchesAndBarriers(dt);
-      updateFairies(dt);
+      updateObstacles(dt);
+      if (state.mode === "playing") {
+        updateFairies(dt);
+      }
       if (state.mode === "playing") {
         updateResources(dt);
       }
@@ -1062,6 +1162,54 @@
     ctx.restore();
   }
 
+  function drawObstacles() {
+    for (const obs of obstacles) {
+      const pulse = 1 + Math.sin(state.elapsed * 6 + obs.phase) * 0.12;
+      const spin = state.elapsed * 3.2 + obs.phase;
+
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+
+      // Fiery magical aura
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, obs.radius * 2 * pulse);
+      aura.addColorStop(0, obs.color);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Spinning spiky energy ring
+      ctx.rotate(spin);
+      ctx.strokeStyle = obs.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 0.9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = obs.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -obs.radius - 4);
+        ctx.lineTo(4, -obs.radius + 3);
+        ctx.lineTo(-4, -obs.radius + 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Bright core
+      ctx.fillStyle = "#fff5f7";
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     clearCanvas();
     drawBackground();
@@ -1071,6 +1219,7 @@
     drawStartMarker();
     drawGoalMarker();
     drawFireflies();
+    drawObstacles();
     drawFairies();
     drawPlayerTrail();
     drawPlayer();
