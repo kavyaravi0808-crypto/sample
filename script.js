@@ -47,8 +47,8 @@
       ],
     },
     {
-      name: "Level 2: Starlight Hollow",
-      eyebrow: "Starlight Hollow Cleared",
+      name: "Level 2: Magical Switches",
+      eyebrow: "Magical Switches Cleared",
       start: { col: 1, row: 1 },
       goal: { col: 14, row: 7 },
       fairies: [
@@ -57,10 +57,12 @@
       ],
       switches: [
         { id: "aqua", col: 3, row: 7, color: "#7ef9c8" },
+        { id: "gold", col: 8, row: 3, color: "#ffe08a" },
         { id: "rose", col: 12, row: 3, color: "#ff9ed2" },
       ],
       barriers: [
         { id: "aqua", col: 6, row: 7, color: "#7ef9c8" },
+        { id: "gold", col: 10, row: 1, color: "#ffe08a" },
         { id: "rose", col: 14, row: 6, color: "#ff9ed2" },
       ],
       layout: [
