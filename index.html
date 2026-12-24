@@ -61,6 +61,14 @@
           <span class="stat-label">Lives</span>
           <strong id="lives">3</strong>
         </div>
+        <button id="pauseButton" class="sound-btn" type="button" title="Pause Game">
+          <span aria-hidden="true">⏸</span>
+          <span>Pause</span>
+        </button>
+        <button id="restartButton" class="sound-btn" type="button" title="Restart Level">
+          <span aria-hidden="true">↻</span>
+          <span>Restart</span>
+        </button>
         <button id="soundToggle" class="sound-btn" type="button" aria-pressed="true" title="Toggle Sound">
           <span id="soundIcon" aria-hidden="true">🔊</span>
           <span id="soundLabel">Sound On</span>
@@ -131,6 +139,26 @@
             <span class="btn-glow" aria-hidden="true"></span>
             <span class="btn-text">Retry Level</span>
           </button>
+        </div>
+      </section>
+
+      <section id="pauseOverlay" class="start-overlay is-hidden" aria-labelledby="pauseTitle">
+        <div class="overlay-card">
+          <p class="eyebrow">Game Paused</p>
+          <h2 id="pauseTitle" class="hero-title">Paused</h2>
+          <p class="hero-subtitle">
+            Your progress, timer, and magical energy are safely paused.
+          </p>
+          <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+            <button id="resumeButton" class="start-btn" type="button">
+              <span class="btn-glow" aria-hidden="true"></span>
+              <span class="btn-text">Resume</span>
+            </button>
+            <button id="pauseRestartButton" class="sound-btn" type="button" style="padding: 0.75rem 1.5rem; font-size: 0.95rem;">
+              <span aria-hidden="true">↻</span>
+              <span>Restart Level</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

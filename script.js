@@ -29,6 +29,11 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const gameOverMessageEl = document.getElementById("gameOverMessage");
   const retryButton = document.getElementById("retryButton");
+  const pauseButton = document.getElementById("pauseButton");
+  const restartButton = document.getElementById("restartButton");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeButton = document.getElementById("resumeButton");
+  const pauseRestartButton = document.getElementById("pauseRestartButton");
   const soundToggleBtn = document.getElementById("soundToggle");
   const soundIconEl = document.getElementById("soundIcon");
   const soundLabelEl = document.getElementById("soundLabel");
@@ -555,6 +560,31 @@
     levelCompleteOverlay.classList.add("is-hidden");
   }
 
+  function pauseGame() {
+    if (state.mode !== "playing") return;
+    state.mode = "paused";
+    keys.clear();
+    pauseOverlay.classList.remove("is-hidden");
+  }
+
+  function resumeGame() {
+    if (state.mode !== "paused") return;
+    state.mode = "playing";
+    state.lastTimestamp = 0; // Prevent dt jump after resuming
+    pauseOverlay.classList.add("is-hidden");
+  }
+
+  function restartCurrentLevel() {
+    if (state.mode === "title") return;
+    state.points = state.levelStartPoints;
+    loadLevel(currentLevelIndex, false);
+    state.mode = "playing";
+    state.lastTimestamp = 0;
+    pauseOverlay.classList.add("is-hidden");
+    gameOverOverlay.classList.add("is-hidden");
+    levelCompleteOverlay.classList.add("is-hidden");
+  }
+
   function bindEvents() {
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
@@ -562,6 +592,10 @@
     startButton.addEventListener("click", startGame);
     nextLevelButton.addEventListener("click", advanceToNextLevel);
     retryButton.addEventListener("click", retryLevel);
+    pauseButton.addEventListener("click", pauseGame);
+    restartButton.addEventListener("click", restartCurrentLevel);
+    resumeButton.addEventListener("click", resumeGame);
+    pauseRestartButton.addEventListener("click", restartCurrentLevel);
     soundToggleBtn.addEventListener("click", toggleSound);
   }
 
@@ -571,6 +605,12 @@
       event.preventDefault();
     }
     keys.add(key);
+
+    if (key === "p" || key === "escape") {
+      if (state.mode === "playing") pauseGame();
+      else if (state.mode === "paused") resumeGame();
+      return;
+    }
 
     if (key === "enter") {
       if (state.mode === "title") {
@@ -1001,6 +1041,8 @@
   }
 
   function update(dt) {
+    if (state.mode === "paused") return;
+
     state.elapsed += dt;
     updateFireflies(dt);
 
