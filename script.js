@@ -165,6 +165,77 @@
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       ],
     },
+    {
+      name: "Level 4: Shadow Citadel",
+      eyebrow: "Shadow Citadel Conquered",
+      theme: "cave",
+      timeLimit: 100,
+      maxEnergy: 130,
+      moveEnergyDrain: 2.0,
+      switchEnergyCost: 8,
+      start: { col: 1, row: 1 },
+      goal: { col: 14, row: 7 },
+      fairies: [
+        { col: 7, row: 1, color: "#ffe08a", wing: "rgba(255, 240, 180, 0.8)" },
+        { col: 2, row: 7, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.8)" },
+        { col: 13, row: 2, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.8)" },
+      ],
+      switches: [
+        { id: "gold", col: 5, row: 5, color: "#ffe08a" },
+        { id: "rose", col: 10, row: 1, color: "#ff9ed2" },
+      ],
+      barriers: [
+        { id: "gold", col: 9, row: 5, color: "#ffe08a" },
+        { id: "rose", col: 14, row: 6, color: "#ff9ed2" },
+      ],
+      obstacles: [
+        {
+          color: "#ff6b9d",
+          radius: 14,
+          speed: 135,
+          path: [
+            { col: 3, row: 1 },
+            { col: 3, row: 7 },
+          ],
+        },
+        {
+          color: "#c59bff",
+          radius: 14,
+          speed: 140,
+          path: [
+            { col: 6, row: 3 },
+            { col: 12, row: 3 },
+          ],
+        },
+        {
+          color: "#ffb347",
+          radius: 14,
+          speed: 125,
+          path: [
+            { col: 10, row: 7 },
+            { col: 13, row: 7 },
+          ],
+        },
+      ],
+      crystals: [
+        { col: 4, row: 1, color: "#6ef3ff" },
+        { col: 1, row: 5, color: "#ffe08a" },
+        { col: 8, row: 3, color: "#c59bff" },
+        { col: 12, row: 5, color: "#7ef9c8" },
+        { col: 14, row: 1, color: "#ff9ed2" },
+      ],
+      layout: [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1],
+        [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ],
+    },
   ];
 
   let currentLevelIndex = 0;
