@@ -179,6 +179,17 @@ body {
   color: transparent;
 }
 
+.level-tag {
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--gold);
+  background: rgba(255, 224, 138, 0.12);
+  border: 1px solid rgba(255, 224, 138, 0.35);
+}
+
 .hud-stats {
   display: flex;
   align-items: center;

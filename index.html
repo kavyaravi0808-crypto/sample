@@ -25,6 +25,7 @@
       <div class="brand">
         <span class="brand-crest" aria-hidden="true">✦</span>
         <h1 class="hud-title">Fairy Rescue</h1>
+        <span class="level-tag">Level 1: Enchanted Forest</span>
       </div>
       <div class="hud-stats">
         <div class="stat-pill">
@@ -45,10 +46,10 @@
 
       <section id="startOverlay" class="start-overlay" aria-labelledby="heroTitle">
         <div class="overlay-card">
-          <p class="eyebrow">Enchanted Forest Adventure</p>
+          <p class="eyebrow">Level 1 &middot; Enchanted Forest</p>
           <h2 id="heroTitle" class="hero-title">Fairy Rescue</h2>
           <p class="hero-subtitle">
-            Guide the forest guardian through the twilight canopy and free the trapped fairies before darkness falls.
+            Explore the beginner-friendly forest maze, free the trapped fairy, and guide her safely to the golden rescue portal.
           </p>
 
           <button id="startButton" class="start-btn" type="button">
@@ -57,22 +58,36 @@
           </button>
 
           <section class="instructions" aria-label="Game Instructions">
-            <h3 class="instructions-title">Instructions</h3>
+            <h3 class="instructions-title">How to Play</h3>
             <ul class="instructions-list">
               <li>
                 <span class="key-badge"><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd></span>
-                <span>Fly through the enchanted forest</span>
+                <span>Move smoothly through the forest maze</span>
               </li>
               <li>
-                <span class="key-badge"><kbd>Enter</kbd></span>
-                <span>Quick-start your rescue mission</span>
+                <span class="key-badge">✦ Free the Fairy</span>
+                <span>Fly close to the caged fairy so she follows you</span>
               </li>
               <li>
-                <span class="key-badge">✦ Goal</span>
-                <span>Reach and rescue the lost fairies safely</span>
+                <span class="key-badge">◈ Rescue Portal</span>
+                <span>Lead her to the golden <strong>GOAL</strong> portal to complete Level 1</span>
               </li>
             </ul>
           </section>
+        </div>
+      </section>
+
+      <section id="levelCompleteOverlay" class="start-overlay is-hidden" aria-labelledby="completeTitle">
+        <div class="overlay-card">
+          <p class="eyebrow">Enchanted Forest Cleared</p>
+          <h2 id="completeTitle" class="hero-title">Level 1 Complete!</h2>
+          <p class="hero-subtitle">
+            Wonderful work, guardian! You freed the trapped fairy and guided her safely to the rescue portal.
+          </p>
+          <button id="replayButton" class="start-btn" type="button">
+            <span class="btn-glow" aria-hidden="true"></span>
+            <span class="btn-text">Play Again</span>
+          </button>
         </div>
       </section>
     </div>

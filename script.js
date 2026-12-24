@@ -11,6 +11,8 @@
   const livesEl = document.getElementById("lives");
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const replayButton = document.getElementById("replayButton");
 
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
@@ -20,21 +22,20 @@
   const START_TILE = { col: 1, row: 1 };
   const GOAL_TILE = { col: 14, row: 7 };
 
+  // Level 1: Enchanted Forest — one trapped fairy to rescue
   const FAIRY_SPAWNS = [
-    { col: 5, row: 1, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" }, // Rose fairy
-    { col: 10, row: 5, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.78)" }, // Mint fairy
-    { col: 3, row: 7, color: "#c59bff", wing: "rgba(222, 204, 255, 0.78)" }, // Lavender fairy
+    { col: 7, row: 3, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" },
   ];
 
-  // 1 = enchanted wall, 0 = walkable path
+  // Beginner-friendly maze layout: 1 = enchanted wall, 0 = walkable path
   const MAZE_LAYOUT = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
-    [1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1],
-    [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
-    [1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
-    [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+    [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+    [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
   ];
@@ -130,6 +131,7 @@
     window.addEventListener("keyup", handleKeyUp);
     window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
+    replayButton.addEventListener("click", startGame);
   }
 
   function handleKeyDown(event) {
@@ -139,7 +141,7 @@
     }
     keys.add(key);
 
-    if (key === "enter" && state.mode === "title") {
+    if (key === "enter" && (state.mode === "title" || state.mode === "complete")) {
       startGame();
     }
   }
@@ -149,7 +151,6 @@
   }
 
   function startGame() {
-    if (state.mode === "playing") return;
     state.mode = "playing";
     state.score = 0;
     state.lives = 3;
@@ -157,6 +158,7 @@
     fairies = createFairies();
 
     startOverlay.classList.add("is-hidden");
+    levelCompleteOverlay.classList.add("is-hidden");
     updateHUD();
   }
 
@@ -334,6 +336,11 @@
         fairy.status = "rescued";
         state.score += 1;
         updateHUD();
+
+        if (state.score >= fairies.length) {
+          state.mode = "complete";
+          levelCompleteOverlay.classList.remove("is-hidden");
+        }
       }
     }
   }
