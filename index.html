@@ -115,30 +115,68 @@
       </section>
 
       <section id="levelCompleteOverlay" class="start-overlay is-hidden" aria-labelledby="completeTitle">
-        <div class="overlay-card">
+        <div id="completeCard" class="overlay-card">
           <p id="completeEyebrow" class="eyebrow">Enchanted Forest Cleared</p>
           <h2 id="completeTitle" class="hero-title">Congratulations!</h2>
           <p id="completeMessage" class="hero-subtitle">
             Wonderful work, guardian! You rescued the trapped fairy and completed Level 1.
           </p>
-          <button id="nextLevelButton" class="start-btn" type="button">
-            <span class="btn-glow" aria-hidden="true"></span>
-            <span class="btn-text">Next Level</span>
-          </button>
+          <div class="summary-grid" aria-label="Level summary">
+            <div class="summary-stat">
+              <span>Final Score</span>
+              <strong id="completeScore">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>Fairies Rescued</span>
+              <strong id="completeFairies">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>Levels Done</span>
+              <strong id="completeLevels">1 / 4</strong>
+            </div>
+          </div>
+          <div class="overlay-actions">
+            <button id="nextLevelButton" class="start-btn" type="button">
+              <span class="btn-glow" aria-hidden="true"></span>
+              <span class="btn-text">Next Level</span>
+            </button>
+            <button id="completeMenuButton" class="sound-btn menu-btn" type="button">
+              <span>Main Menu</span>
+            </button>
+          </div>
         </div>
       </section>
 
       <section id="gameOverOverlay" class="start-overlay is-hidden" aria-labelledby="gameOverTitle">
         <div class="overlay-card">
           <p id="gameOverEyebrow" class="eyebrow">Level Failed</p>
-          <h2 id="gameOverTitle" class="hero-title">Try Again</h2>
+          <h2 id="gameOverTitle" class="hero-title">Game Over</h2>
           <p id="gameOverMessage" class="hero-subtitle">
             You ran out of time before rescuing the fairies.
           </p>
-          <button id="retryButton" class="start-btn" type="button">
-            <span class="btn-glow" aria-hidden="true"></span>
-            <span class="btn-text">Retry Level</span>
-          </button>
+          <div class="summary-grid" aria-label="Game over summary">
+            <div class="summary-stat">
+              <span>Final Score</span>
+              <strong id="gameOverScore">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>Fairies Rescued</span>
+              <strong id="gameOverFairies">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>Levels Done</span>
+              <strong id="gameOverLevels">0 / 4</strong>
+            </div>
+          </div>
+          <div class="overlay-actions">
+            <button id="retryButton" class="start-btn" type="button">
+              <span class="btn-glow" aria-hidden="true"></span>
+              <span class="btn-text">Play Again</span>
+            </button>
+            <button id="gameOverMenuButton" class="sound-btn menu-btn" type="button">
+              <span>Main Menu</span>
+            </button>
+          </div>
         </div>
       </section>
 

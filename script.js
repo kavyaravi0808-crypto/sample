@@ -22,13 +22,22 @@
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const completeCardEl = document.getElementById("completeCard");
   const completeEyebrowEl = document.getElementById("completeEyebrow");
   const completeTitleEl = document.getElementById("completeTitle");
   const completeMessageEl = document.getElementById("completeMessage");
+  const completeScoreEl = document.getElementById("completeScore");
+  const completeFairiesEl = document.getElementById("completeFairies");
+  const completeLevelsEl = document.getElementById("completeLevels");
   const nextLevelButton = document.getElementById("nextLevelButton");
+  const completeMenuButton = document.getElementById("completeMenuButton");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const gameOverMessageEl = document.getElementById("gameOverMessage");
+  const gameOverScoreEl = document.getElementById("gameOverScore");
+  const gameOverFairiesEl = document.getElementById("gameOverFairies");
+  const gameOverLevelsEl = document.getElementById("gameOverLevels");
   const retryButton = document.getElementById("retryButton");
+  const gameOverMenuButton = document.getElementById("gameOverMenuButton");
   const pauseButton = document.getElementById("pauseButton");
   const restartButton = document.getElementById("restartButton");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -388,8 +397,10 @@
 
   function createInitialState() {
     return {
-      mode: "title", // "title" | "playing" | "complete" | "gameover"
+      mode: "title", // "title" | "playing" | "paused" | "complete" | "gameover"
       score: 0,
+      totalFairiesRescued: 0,
+      levelsCompletedCount: 0,
       points: 0,
       levelStartPoints: 0,
       levelCompleted: false,
@@ -521,6 +532,8 @@
     state.levelCompleted = false;
     if (resetTotalScore) {
       state.points = 0;
+      state.totalFairiesRescued = 0;
+      state.levelsCompletedCount = 0;
     }
     state.levelStartPoints = state.points;
     state.crystalsCollected = 0;
@@ -549,7 +562,21 @@
   function triggerGameOver(reason) {
     state.mode = "gameover";
     gameOverMessageEl.textContent = reason;
+    gameOverScoreEl.textContent = String(state.points);
+    gameOverFairiesEl.textContent = String(state.totalFairiesRescued + state.score);
+    gameOverLevelsEl.textContent = `${state.levelsCompletedCount} / ${LEVELS.length}`;
     gameOverOverlay.classList.remove("is-hidden");
+  }
+
+  function returnToMainMenu() {
+    state.mode = "title";
+    keys.clear();
+    completeCardEl.classList.remove("is-grand-victory");
+    levelCompleteOverlay.classList.add("is-hidden");
+    gameOverOverlay.classList.add("is-hidden");
+    pauseOverlay.classList.add("is-hidden");
+    startOverlay.classList.remove("is-hidden");
+    loadLevel(0, true);
   }
 
   function advanceToNextLevel() {
@@ -591,7 +618,9 @@
     window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
     nextLevelButton.addEventListener("click", advanceToNextLevel);
+    completeMenuButton.addEventListener("click", returnToMainMenu);
     retryButton.addEventListener("click", retryLevel);
+    gameOverMenuButton.addEventListener("click", returnToMainMenu);
     pauseButton.addEventListener("click", pauseGame);
     restartButton.addEventListener("click", restartCurrentLevel);
     resumeButton.addEventListener("click", resumeGame);
@@ -857,6 +886,8 @@
         if (!state.levelCompleted && state.score >= fairies.length) {
           state.levelCompleted = true;
           state.points += 250;
+          state.totalFairiesRescued += state.score;
+          state.levelsCompletedCount += 1;
           sfx.levelComplete();
           updateHUD();
 
@@ -867,9 +898,24 @@
           completeEyebrowEl.textContent = `${level.name} Cleared (+250 Bonus)`;
           completeTitleEl.textContent = hasNext ? "Congratulations!" : "Fairy Kingdom Saved!";
           completeMessageEl.textContent = hasNext
-            ? `Total Score: ${state.points} pts · Ready for ${LEVELS[currentLevelIndex + 1].name}?`
-            : `Incredible work, guardian! You completed all 4 levels with a final score of ${state.points} pts!`;
+            ? `Ready for ${LEVELS[currentLevelIndex + 1].name}?`
+            : "Every fairy across the realm is safe! Celebrate your royal victory!";
+          completeScoreEl.textContent = String(state.points);
+          completeFairiesEl.textContent = String(state.totalFairiesRescued);
+          completeLevelsEl.textContent = `${state.levelsCompletedCount} / ${LEVELS.length}`;
+          completeCardEl.classList.toggle("is-grand-victory", !hasNext);
           nextLevelButton.querySelector(".btn-text").textContent = hasNext ? "Next Level" : "Play Again";
+
+          if (!hasNext) {
+            const celebrationColors = ["#ffe08a", "#ff9ed2", "#7ef9c8", "#6ef3ff", "#c59bff"];
+            for (let i = 0; i < 6; i++) {
+              spawnCrystalBurst(
+                140 + i * 135,
+                140 + (i % 2) * 110,
+                celebrationColors[i % celebrationColors.length]
+              );
+            }
+          }
           levelCompleteOverlay.classList.remove("is-hidden");
         }
       }
