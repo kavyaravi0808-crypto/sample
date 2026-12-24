@@ -29,26 +29,35 @@
       </div>
       <div class="hud-stats">
         <div class="stat-pill">
-          <span class="stat-label">Rescued</span>
+          <span class="stat-icon" aria-hidden="true">🧚</span>
+          <span class="stat-label">Fairies</span>
           <strong id="score">0</strong>
         </div>
         <div class="stat-pill" id="crystalsPill" hidden>
+          <span class="stat-icon" aria-hidden="true">💎</span>
           <span class="stat-label">Crystals</span>
           <strong id="crystals">0 / 0</strong>
         </div>
         <div class="stat-pill" id="pointsPill">
+          <span class="stat-icon" aria-hidden="true">✦</span>
           <span class="stat-label">Score</span>
           <strong id="points">0</strong>
         </div>
         <div class="stat-pill" id="timerPill" hidden>
+          <span class="stat-icon" aria-hidden="true">⏱</span>
           <span class="stat-label">Time</span>
           <strong id="timer">75s</strong>
         </div>
-        <div class="stat-pill" id="energyPill" hidden>
+        <div class="stat-pill energy-pill" id="energyPill" hidden>
+          <span class="stat-icon" aria-hidden="true">⚡</span>
           <span class="stat-label">Energy</span>
+          <div class="energy-bar-track" aria-hidden="true">
+            <div id="energyBar" class="energy-bar-fill"></div>
+          </div>
           <strong id="energy">100</strong>
         </div>
         <div class="stat-pill">
+          <span class="stat-icon" aria-hidden="true">♥</span>
           <span class="stat-label">Lives</span>
           <strong id="lives">3</strong>
         </div>

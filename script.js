@@ -17,6 +17,7 @@
   const timerEl = document.getElementById("timer");
   const energyPillEl = document.getElementById("energyPill");
   const energyEl = document.getElementById("energy");
+  const energyBarEl = document.getElementById("energyBar");
   const levelTagEl = document.getElementById("levelTag");
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
@@ -491,16 +492,26 @@
 
     if (state.timeLeft !== null) {
       timerPillEl.hidden = false;
-      timerEl.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+      const secs = Math.max(0, Math.ceil(state.timeLeft));
+      timerEl.textContent = `${secs}s`;
+      timerPillEl.classList.toggle("is-low", secs <= 15);
     } else {
       timerPillEl.hidden = true;
+      timerPillEl.classList.remove("is-low");
     }
 
     if (state.energy !== null) {
       energyPillEl.hidden = false;
+      const maxEnergy = LEVELS[currentLevelIndex].maxEnergy || 100;
+      const pct = Math.max(0, Math.min(100, (state.energy / maxEnergy) * 100));
       energyEl.textContent = String(Math.max(0, Math.round(state.energy)));
+      energyBarEl.style.width = `${pct}%`;
+      energyBarEl.classList.toggle("is-medium", pct <= 55 && pct > 25);
+      energyBarEl.classList.toggle("is-low", pct <= 25);
+      energyPillEl.classList.toggle("is-low", pct <= 25);
     } else {
       energyPillEl.hidden = true;
+      energyPillEl.classList.remove("is-low");
     }
 
     pointsPillEl.hidden = false;
