@@ -25,7 +25,7 @@
       <div class="brand">
         <span class="brand-crest" aria-hidden="true">✦</span>
         <h1 class="hud-title">Fairy Rescue</h1>
-        <span class="level-tag">Level 1: Enchanted Forest</span>
+        <span id="levelTag" class="level-tag">Level 1: Enchanted Forest</span>
       </div>
       <div class="hud-stats">
         <div class="stat-pill">
@@ -79,14 +79,14 @@
 
       <section id="levelCompleteOverlay" class="start-overlay is-hidden" aria-labelledby="completeTitle">
         <div class="overlay-card">
-          <p class="eyebrow">Enchanted Forest Cleared</p>
-          <h2 id="completeTitle" class="hero-title">Level 1 Complete!</h2>
-          <p class="hero-subtitle">
-            Wonderful work, guardian! You freed the trapped fairy and guided her safely to the rescue portal.
+          <p id="completeEyebrow" class="eyebrow">Enchanted Forest Cleared</p>
+          <h2 id="completeTitle" class="hero-title">Congratulations!</h2>
+          <p id="completeMessage" class="hero-subtitle">
+            Wonderful work, guardian! You rescued the trapped fairy and completed Level 1.
           </p>
-          <button id="replayButton" class="start-btn" type="button">
+          <button id="nextLevelButton" class="start-btn" type="button">
             <span class="btn-glow" aria-hidden="true"></span>
-            <span class="btn-text">Play Again</span>
+            <span class="btn-text">Next Level</span>
           </button>
         </div>
       </section>

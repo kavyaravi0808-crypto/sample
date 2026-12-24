@@ -9,36 +9,69 @@
 
   const scoreEl = document.getElementById("score");
   const livesEl = document.getElementById("lives");
+  const levelTagEl = document.getElementById("levelTag");
   const startOverlay = document.getElementById("startOverlay");
   const startButton = document.getElementById("startButton");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
-  const replayButton = document.getElementById("replayButton");
+  const completeEyebrowEl = document.getElementById("completeEyebrow");
+  const completeTitleEl = document.getElementById("completeTitle");
+  const completeMessageEl = document.getElementById("completeMessage");
+  const nextLevelButton = document.getElementById("nextLevelButton");
 
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
   const TILE_SIZE = 60; // 16 x 9 tiles = 960 x 540
   const MAX_DELTA_TIME = 0.05;
 
-  const START_TILE = { col: 1, row: 1 };
-  const GOAL_TILE = { col: 14, row: 7 };
-
-  // Level 1: Enchanted Forest — one trapped fairy to rescue
-  const FAIRY_SPAWNS = [
-    { col: 7, row: 3, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" },
+  const LEVELS = [
+    {
+      name: "Level 1: Enchanted Forest",
+      eyebrow: "Enchanted Forest Cleared",
+      start: { col: 1, row: 1 },
+      goal: { col: 14, row: 7 },
+      fairies: [
+        { col: 7, row: 3, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" },
+      ],
+      layout: [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+        [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ],
+    },
+    {
+      name: "Level 2: Starlight Hollow",
+      eyebrow: "Starlight Hollow Cleared",
+      start: { col: 1, row: 1 },
+      goal: { col: 14, row: 7 },
+      fairies: [
+        { col: 5, row: 1, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.78)" },
+        { col: 10, row: 5, color: "#c59bff", wing: "rgba(222, 204, 255, 0.78)" },
+      ],
+      layout: [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
+        [1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ],
+    },
   ];
 
-  // Beginner-friendly maze layout: 1 = enchanted wall, 0 = walkable path
-  const MAZE_LAYOUT = [
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1],
-    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
-    [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
-    [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-  ];
+  let currentLevelIndex = 0;
+  let START_TILE = LEVELS[0].start;
+  let GOAL_TILE = LEVELS[0].goal;
+  let FAIRY_SPAWNS = LEVELS[0].fairies;
+  let MAZE_LAYOUT = LEVELS[0].layout;
 
   // ---------------------------------------------------------------------------
   // Game State & Entities
@@ -126,12 +159,36 @@
   // ---------------------------------------------------------------------------
   // Input & UI Controls
   // ---------------------------------------------------------------------------
+  function loadLevel(index) {
+    currentLevelIndex = index;
+    const level = LEVELS[currentLevelIndex];
+    START_TILE = level.start;
+    GOAL_TILE = level.goal;
+    FAIRY_SPAWNS = level.fairies;
+    MAZE_LAYOUT = level.layout;
+
+    state.score = 0;
+    state.lives = 3;
+    player = createPlayer();
+    fairies = createFairies();
+    levelTagEl.textContent = level.name;
+    updateHUD();
+  }
+
+  function advanceToNextLevel() {
+    const hasNext = currentLevelIndex + 1 < LEVELS.length;
+    const targetIndex = hasNext ? currentLevelIndex + 1 : 0;
+    loadLevel(targetIndex);
+    state.mode = "playing";
+    levelCompleteOverlay.classList.add("is-hidden");
+  }
+
   function bindEvents() {
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
     window.addEventListener("blur", () => keys.clear());
     startButton.addEventListener("click", startGame);
-    replayButton.addEventListener("click", startGame);
+    nextLevelButton.addEventListener("click", advanceToNextLevel);
   }
 
   function handleKeyDown(event) {
@@ -141,8 +198,12 @@
     }
     keys.add(key);
 
-    if (key === "enter" && (state.mode === "title" || state.mode === "complete")) {
-      startGame();
+    if (key === "enter") {
+      if (state.mode === "title") {
+        startGame();
+      } else if (state.mode === "complete") {
+        advanceToNextLevel();
+      }
     }
   }
 
@@ -151,15 +212,10 @@
   }
 
   function startGame() {
+    loadLevel(0);
     state.mode = "playing";
-    state.score = 0;
-    state.lives = 3;
-    player = createPlayer();
-    fairies = createFairies();
-
     startOverlay.classList.add("is-hidden");
     levelCompleteOverlay.classList.add("is-hidden");
-    updateHUD();
   }
 
   function updateHUD() {
@@ -339,6 +395,15 @@
 
         if (state.score >= fairies.length) {
           state.mode = "complete";
+          const level = LEVELS[currentLevelIndex];
+          const hasNext = currentLevelIndex + 1 < LEVELS.length;
+
+          completeEyebrowEl.textContent = level.eyebrow;
+          completeTitleEl.textContent = hasNext ? "Congratulations!" : "All Levels Complete!";
+          completeMessageEl.textContent = hasNext
+            ? `You rescued ${state.score === 1 ? "the fairy" : "all the fairies"} in ${level.name}. Ready for ${LEVELS[currentLevelIndex + 1].name}?`
+            : "Incredible work, guardian! You rescued every trapped fairy across the realm.";
+          nextLevelButton.querySelector(".btn-text").textContent = hasNext ? "Next Level" : "Play Again";
           levelCompleteOverlay.classList.remove("is-hidden");
         }
       }
