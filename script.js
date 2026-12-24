@@ -17,6 +17,9 @@
   const TILE_SIZE = 60; // 16 x 9 tiles = 960 x 540
   const MAX_DELTA_TIME = 0.05;
 
+  const START_TILE = { col: 1, row: 1 };
+  const GOAL_TILE = { col: 14, row: 7 };
+
   // 1 = enchanted wall, 0 = walkable path
   const MAZE_LAYOUT = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -61,8 +64,8 @@
 
   function createPlayer() {
     return {
-      x: TILE_SIZE * 1.5,
-      y: TILE_SIZE * 1.5,
+      x: (START_TILE.col + 0.5) * TILE_SIZE,
+      y: (START_TILE.row + 0.5) * TILE_SIZE,
       vx: 0,
       vy: 0,
       radius: 15,
@@ -296,28 +299,104 @@
   function drawMaze() {
     for (let row = 0; row < MAZE_LAYOUT.length; row++) {
       for (let col = 0; col < MAZE_LAYOUT[row].length; col++) {
-        if (MAZE_LAYOUT[row][col] !== 1) continue;
-
         const x = col * TILE_SIZE;
         const y = row * TILE_SIZE;
 
-        // Enchanted moss-stone wall block
-        const wallGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
-        wallGrad.addColorStop(0, "#2b3b5f");
-        wallGrad.addColorStop(1, "#18233d");
-        ctx.fillStyle = wallGrad;
-        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        if (MAZE_LAYOUT[row][col] === 1) {
+          // Enchanted moss-stone wall block
+          const wallGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
+          wallGrad.addColorStop(0, "#2f4169");
+          wallGrad.addColorStop(1, "#18233d");
+          ctx.fillStyle = wallGrad;
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
-        // Glowing mint rim along top edge
-        ctx.fillStyle = "rgba(126, 249, 200, 0.28)";
-        ctx.fillRect(x + 4, y + 3, TILE_SIZE - 8, 4);
+          // Glowing mint moss rim along top edge
+          ctx.fillStyle = "rgba(126, 249, 200, 0.34)";
+          ctx.fillRect(x + 4, y + 3, TILE_SIZE - 8, 4);
 
-        // Subtle inner bevel border
-        ctx.strokeStyle = "rgba(255, 224, 138, 0.16)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+          // Subtle golden rune border
+          ctx.strokeStyle = "rgba(255, 224, 138, 0.18)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+        } else {
+          // Subtle forest pathway tile
+          ctx.fillStyle =
+            (row + col) % 2 === 0
+              ? "rgba(24, 42, 68, 0.55)"
+              : "rgba(20, 35, 58, 0.45)";
+          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+          // Soft pebble / moss detail on alternate tiles
+          if ((row * 3 + col * 5) % 4 === 0) {
+            ctx.fillStyle = "rgba(126, 249, 200, 0.08)";
+            ctx.beginPath();
+            ctx.arc(x + TILE_SIZE * 0.5, y + TILE_SIZE * 0.5, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     }
+  }
+
+  function drawStartMarker() {
+    const cx = (START_TILE.col + 0.5) * TILE_SIZE;
+    const cy = (START_TILE.row + 0.5) * TILE_SIZE;
+    const pulse = 1 + Math.sin(state.elapsed * 3) * 0.08;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(126, 249, 200, 0.7)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(126, 249, 200, 0.14)";
+    ctx.fill();
+
+    ctx.fillStyle = "#b8ffe4";
+    ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("START", cx, cy + 26);
+    ctx.restore();
+  }
+
+  function drawGoalMarker() {
+    const cx = (GOAL_TILE.col + 0.5) * TILE_SIZE;
+    const cy = (GOAL_TILE.row + 0.5) * TILE_SIZE;
+    const pulse = 1 + Math.sin(state.elapsed * 4) * 0.12;
+
+    ctx.save();
+    // Golden sanctuary glow
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 28 * pulse);
+    glow.addColorStop(0, "rgba(255, 232, 140, 0.65)");
+    glow.addColorStop(1, "rgba(255, 196, 92, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing ring
+    ctx.strokeStyle = "#ffe08a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Trapped fairy diamond emblem
+    ctx.fillStyle = "#fff4cf";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 8, cy);
+    ctx.lineTo(cx, cy + 10);
+    ctx.lineTo(cx - 8, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GOAL", cx, cy + 26);
+    ctx.restore();
   }
 
   function drawFireflies() {
@@ -406,6 +485,8 @@
     clearCanvas();
     drawBackground();
     drawMaze();
+    drawStartMarker();
+    drawGoalMarker();
     drawFireflies();
     drawPlayerTrail();
     drawPlayer();
