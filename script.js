@@ -1201,10 +1201,15 @@
     const pulse = 0.75 + 0.25 * Math.sin(state.elapsed * 2.6 + phase);
     ctx.save();
     ctx.translate(cx, cy);
+
+    // Lightweight translucent glow halo (faster than shadowBlur per frame)
     ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 10 * pulse;
-    ctx.globalAlpha = 0.78 * pulse;
+    ctx.globalAlpha = 0.2 * pulse;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.8 * pulse;
 
     // Three jagged crystal shards
     ctx.beginPath();
