@@ -29,6 +29,114 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const gameOverMessageEl = document.getElementById("gameOverMessage");
   const retryButton = document.getElementById("retryButton");
+  const soundToggleBtn = document.getElementById("soundToggle");
+  const soundIconEl = document.getElementById("soundIcon");
+  const soundLabelEl = document.getElementById("soundLabel");
+
+  // ---------------------------------------------------------------------------
+  // Web Audio Synthesizer (Fantasy Music & SFX)
+  // ---------------------------------------------------------------------------
+  const audio = {
+    ctx: null,
+    enabled: true,
+    musicTimer: null,
+    step: 0,
+    lastMoveSfx: 0,
+  };
+
+  function ensureAudio() {
+    if (!audio.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        audio.ctx = new AudioCtx();
+      }
+    }
+    if (audio.ctx && audio.ctx.state === "suspended") {
+      audio.ctx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+    if (!audio.enabled || !audio.ctx) return;
+    const now = audio.ctx.currentTime + delay;
+    const osc = audio.ctx.createOscillator();
+    const gain = audio.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(audio.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  const sfx = {
+    move() {
+      const now = performance.now();
+      if (now - audio.lastMoveSfx < 260) return;
+      audio.lastMoveSfx = now;
+      playTone(520 + Math.random() * 60, 0.09, "sine", 0.018);
+    },
+    crystal() {
+      playTone(880, 0.22, "triangle", 0.07, 0);
+      playTone(1174.66, 0.26, "sine", 0.06, 0.07);
+      playTone(1567.98, 0.32, "sine", 0.05, 0.14);
+    },
+    switchOn() {
+      playTone(392, 0.35, "triangle", 0.08, 0);
+      playTone(493.88, 0.38, "triangle", 0.07, 0.06);
+      playTone(587.33, 0.45, "sine", 0.07, 0.12);
+    },
+    rescue() {
+      playTone(523.25, 0.25, "sine", 0.08, 0);
+      playTone(659.25, 0.25, "sine", 0.08, 0.09);
+      playTone(783.99, 0.3, "sine", 0.08, 0.18);
+      playTone(1046.5, 0.42, "triangle", 0.08, 0.27);
+    },
+    levelComplete() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => {
+        playTone(n, 0.42, "triangle", 0.08, i * 0.11);
+      });
+    },
+  };
+
+  function startMusic() {
+    if (audio.musicTimer || !audio.enabled) return;
+    const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 392.0];
+    audio.musicTimer = setInterval(() => {
+      if (!audio.enabled || !audio.ctx || audio.ctx.state !== "running") return;
+      const freq = notes[audio.step % notes.length];
+      playTone(freq, 0.9, "sine", 0.024, 0);
+      if (audio.step % 2 === 0) {
+        playTone(freq * 1.5, 1.1, "triangle", 0.012, 0.12);
+      }
+      audio.step += 1;
+    }, 620);
+  }
+
+  function stopMusic() {
+    if (audio.musicTimer) {
+      clearInterval(audio.musicTimer);
+      audio.musicTimer = null;
+    }
+  }
+
+  function toggleSound() {
+    audio.enabled = !audio.enabled;
+    soundToggleBtn.setAttribute("aria-pressed", String(audio.enabled));
+    soundToggleBtn.classList.toggle("is-muted", !audio.enabled);
+    soundIconEl.textContent = audio.enabled ? "🔊" : "🔇";
+    soundLabelEl.textContent = audio.enabled ? "Sound On" : "Sound Off";
+
+    if (audio.enabled) {
+      ensureAudio();
+      startMusic();
+    } else {
+      stopMusic();
+    }
+  }
 
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
@@ -454,6 +562,7 @@
     startButton.addEventListener("click", startGame);
     nextLevelButton.addEventListener("click", advanceToNextLevel);
     retryButton.addEventListener("click", retryLevel);
+    soundToggleBtn.addEventListener("click", toggleSound);
   }
 
   function handleKeyDown(event) {
@@ -479,6 +588,8 @@
   }
 
   function startGame() {
+    ensureAudio();
+    startMusic();
     loadLevel(0, true);
     state.mode = "playing";
     startOverlay.classList.add("is-hidden");
@@ -601,6 +712,7 @@
     if (dx !== 0 || dy !== 0) {
       player.vx += dx * player.acceleration * dt;
       player.vy += dy * player.acceleration * dt;
+      sfx.move();
 
       if (dx !== 0) {
         player.facingX = dx > 0 ? 1 : -1;
@@ -699,11 +811,13 @@
         state.score += 1;
         state.points += 100;
         spawnCrystalBurst(portalX, portalY, "#ffe08a");
+        sfx.rescue();
         updateHUD();
 
         if (!state.levelCompleted && state.score >= fairies.length) {
           state.levelCompleted = true;
           state.points += 250;
+          sfx.levelComplete();
           updateHUD();
 
           state.mode = "complete";
@@ -729,6 +843,7 @@
 
       if (!sw.activated && Math.hypot(player.x - sx, player.y - sy) < 26) {
         sw.activated = true;
+        sfx.switchOn();
         const level = LEVELS[currentLevelIndex];
         if (state.energy !== null && typeof level.switchEnergyCost === "number") {
           state.energy = Math.max(0, state.energy - level.switchEnergyCost);
@@ -862,6 +977,7 @@
         state.crystalsCollected += 1;
         state.points += 50;
         spawnCrystalBurst(c.x, c.y, c.color);
+        sfx.crystal();
         updateHUD();
       }
     }
