@@ -8,6 +8,10 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const crystalsPillEl = document.getElementById("crystalsPill");
+  const crystalsEl = document.getElementById("crystals");
+  const pointsPillEl = document.getElementById("pointsPill");
+  const pointsEl = document.getElementById("points");
   const livesEl = document.getElementById("lives");
   const timerPillEl = document.getElementById("timerPill");
   const timerEl = document.getElementById("timer");
@@ -142,6 +146,13 @@
           ],
         },
       ],
+      crystals: [
+        { col: 2, row: 7, color: "#6ef3ff" },
+        { col: 5, row: 2, color: "#ffe08a" },
+        { col: 7, row: 6, color: "#c59bff" },
+        { col: 11, row: 7, color: "#7ef9c8" },
+        { col: 14, row: 4, color: "#ff9ed2" },
+      ],
       layout: [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -171,6 +182,8 @@
   let switches = [];
   let barriers = [];
   let obstacles = [];
+  let crystals = [];
+  let effects = [];
   let fireflies = [];
   let animationFrameId = null;
 
@@ -189,6 +202,8 @@
     return {
       mode: "title", // "title" | "playing" | "complete" | "gameover"
       score: 0,
+      points: 0,
+      crystalsCollected: 0,
       lives: 3,
       timeLeft: null,
       energy: null,
@@ -260,6 +275,16 @@
     });
   }
 
+  function createCrystals(defs) {
+    return (defs || []).map((c, i) => ({
+      x: (c.col + 0.5) * TILE_SIZE,
+      y: (c.row + 0.5) * TILE_SIZE,
+      color: c.color,
+      collected: false,
+      phase: i * 1.1,
+    }));
+  }
+
   function createFireflies(count) {
     return Array.from({ length: count }, (_, i) => ({
       x: (i * 97) % CANVAS_WIDTH,
@@ -278,6 +303,8 @@
     switches = createSwitches(LEVELS[0].switches);
     barriers = createBarriers(LEVELS[0].barriers);
     obstacles = createObstacles(LEVELS[0].obstacles);
+    crystals = createCrystals(LEVELS[0].crystals);
+    effects = [];
     fireflies = createFireflies(28);
 
     bindEvents();
@@ -301,6 +328,8 @@
     MAZE_LAYOUT = level.layout;
 
     state.score = 0;
+    state.points = 0;
+    state.crystalsCollected = 0;
     state.lives = 3;
     state.timeLeft = typeof level.timeLimit === "number" ? level.timeLimit : null;
     state.energy = typeof level.maxEnergy === "number" ? level.maxEnergy : null;
@@ -309,6 +338,8 @@
     switches = createSwitches(level.switches);
     barriers = createBarriers(level.barriers);
     obstacles = createObstacles(level.obstacles);
+    crystals = createCrystals(level.crystals);
+    effects = [];
     levelTagEl.textContent = level.name;
     updateHUD();
   }
@@ -388,6 +419,16 @@
       energyEl.textContent = String(Math.max(0, Math.round(state.energy)));
     } else {
       energyPillEl.hidden = true;
+    }
+
+    if (crystals.length > 0) {
+      crystalsPillEl.hidden = false;
+      pointsPillEl.hidden = false;
+      crystalsEl.textContent = `${state.crystalsCollected} / ${crystals.length}`;
+      pointsEl.textContent = String(state.points);
+    } else {
+      crystalsPillEl.hidden = true;
+      pointsPillEl.hidden = true;
     }
   }
 
@@ -687,6 +728,63 @@
     }
   }
 
+  function spawnCrystalBurst(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+      const angle = (Math.PI * 2 * i) / 10;
+      const speed = 55 + Math.random() * 55;
+      effects.push({
+        type: "spark",
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        color,
+        life: 0.55,
+        maxLife: 0.55,
+      });
+    }
+    effects.push({
+      type: "text",
+      x,
+      y: y - 8,
+      vy: -38,
+      text: "+50",
+      color,
+      life: 0.85,
+      maxLife: 0.85,
+    });
+  }
+
+  function updateCrystals(dt) {
+    for (const c of crystals) {
+      if (c.collected) continue;
+      if (Math.hypot(player.x - c.x, player.y - c.y) < player.radius + 14) {
+        c.collected = true;
+        state.crystalsCollected += 1;
+        state.points += 50;
+        spawnCrystalBurst(c.x, c.y, c.color);
+        updateHUD();
+      }
+    }
+
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const fx = effects[i];
+      fx.life -= dt;
+      if (fx.life <= 0) {
+        effects.splice(i, 1);
+        continue;
+      }
+      if (fx.type === "spark") {
+        fx.x += fx.vx * dt;
+        fx.y += fx.vy * dt;
+        fx.vx *= 0.94;
+        fx.vy *= 0.94;
+      } else {
+        fx.y += fx.vy * dt;
+      }
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     updateFireflies(dt);
@@ -694,6 +792,7 @@
     if (state.mode === "playing") {
       updatePlayer(dt);
       updateSwitchesAndBarriers(dt);
+      updateCrystals(dt);
       updateObstacles(dt);
       if (state.mode === "playing") {
         updateFairies(dt);
@@ -1210,6 +1309,71 @@
     }
   }
 
+  function drawCollectibleCrystals() {
+    for (const c of crystals) {
+      if (c.collected) continue;
+      const hover = Math.sin(state.elapsed * 4.5 + c.phase) * 3.5;
+      const pulse = 0.85 + 0.15 * Math.sin(state.elapsed * 6 + c.phase);
+
+      ctx.save();
+      ctx.translate(c.x, c.y + hover);
+
+      // Crystal glow halo
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 18 * pulse);
+      glow.addColorStop(0, c.color);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Faceted diamond crystal
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(7.5, 0);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-7.5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(3.5, 0);
+      ctx.lineTo(0, 5);
+      ctx.lineTo(-3.5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    for (const fx of effects) {
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (fx.type === "spark") {
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, 3.2 * alpha + 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#fff9e2";
+        ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.shadowColor = fx.color;
+        ctx.shadowBlur = 8;
+        ctx.fillText(fx.text, fx.x, fx.y);
+      }
+      ctx.restore();
+    }
+  }
+
   function render() {
     clearCanvas();
     drawBackground();
@@ -1219,10 +1383,12 @@
     drawStartMarker();
     drawGoalMarker();
     drawFireflies();
+    drawCollectibleCrystals();
     drawObstacles();
     drawFairies();
     drawPlayerTrail();
     drawPlayer();
+    drawEffects();
     drawCaveLighting();
   }
 
