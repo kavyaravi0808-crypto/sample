@@ -20,6 +20,12 @@
   const START_TILE = { col: 1, row: 1 };
   const GOAL_TILE = { col: 14, row: 7 };
 
+  const FAIRY_SPAWNS = [
+    { col: 5, row: 1, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.78)" }, // Rose fairy
+    { col: 10, row: 5, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.78)" }, // Mint fairy
+    { col: 3, row: 7, color: "#c59bff", wing: "rgba(222, 204, 255, 0.78)" }, // Lavender fairy
+  ];
+
   // 1 = enchanted wall, 0 = walkable path
   const MAZE_LAYOUT = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -38,6 +44,7 @@
   // ---------------------------------------------------------------------------
   let state = null;
   let player = null;
+  let fairies = [];
   let fireflies = [];
   let animationFrameId = null;
 
@@ -77,6 +84,18 @@
     };
   }
 
+  function createFairies() {
+    return FAIRY_SPAWNS.map((spawn, index) => ({
+      id: index,
+      x: (spawn.col + 0.5) * TILE_SIZE,
+      y: (spawn.row + 0.5) * TILE_SIZE,
+      color: spawn.color,
+      wingColor: spawn.wing,
+      status: "trapped", // "trapped" | "following" | "rescued"
+      phase: index * 1.4,
+    }));
+  }
+
   function createFireflies(count) {
     return Array.from({ length: count }, (_, i) => ({
       x: (i * 97) % CANVAS_WIDTH,
@@ -91,6 +110,7 @@
     setupCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     state = createInitialState();
     player = createPlayer();
+    fairies = createFairies();
     fireflies = createFireflies(28);
 
     bindEvents();
@@ -134,13 +154,14 @@
     state.score = 0;
     state.lives = 3;
     player = createPlayer();
+    fairies = createFairies();
 
     startOverlay.classList.add("is-hidden");
     updateHUD();
   }
 
   function updateHUD() {
-    scoreEl.textContent = String(state.score);
+    scoreEl.textContent = `${state.score} / ${fairies.length}`;
     livesEl.textContent = String(state.lives);
   }
 
@@ -271,12 +292,59 @@
     }
   }
 
+  function updateFairies(dt) {
+    const portalX = (GOAL_TILE.col + 0.5) * TILE_SIZE;
+    const portalY = (GOAL_TILE.row + 0.5) * TILE_SIZE;
+    const following = fairies.filter((f) => f.status === "following");
+
+    for (const fairy of fairies) {
+      if (fairy.status === "trapped") {
+        // Player touches trapped fairy to free her
+        const distToPlayer = Math.hypot(player.x - fairy.x, player.y - fairy.y);
+        if (distToPlayer < 28) {
+          fairy.status = "following";
+          following.push(fairy);
+        }
+      }
+    }
+
+    // Smoothly guide following fairies behind the player in a chain
+    let leaderX = player.x;
+    let leaderY = player.y;
+
+    for (const fairy of following) {
+      const dx = leaderX - fairy.x;
+      const dy = leaderY - fairy.y;
+      const dist = Math.hypot(dx, dy);
+      const followGap = 24;
+
+      if (dist > followGap) {
+        const pull = Math.min(1, 7.5 * dt);
+        fairy.x += ((dx / dist) * (dist - followGap)) * pull;
+        fairy.y += ((dy / dist) * (dist - followGap)) * pull;
+      }
+
+      leaderX = fairy.x;
+      leaderY = fairy.y;
+
+      // Deliver fairy to the rescue portal
+      const distToPortal = Math.hypot(portalX - fairy.x, portalY - fairy.y);
+      const playerAtPortal = Math.hypot(portalX - player.x, portalY - player.y) < 30;
+      if (distToPortal < 32 || playerAtPortal) {
+        fairy.status = "rescued";
+        state.score += 1;
+        updateHUD();
+      }
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     updateFireflies(dt);
 
     if (state.mode === "playing") {
       updatePlayer(dt);
+      updateFairies(dt);
     }
   }
 
@@ -481,6 +549,81 @@
     ctx.restore();
   }
 
+  function drawFairies() {
+    for (const fairy of fairies) {
+      if (fairy.status === "rescued") continue;
+
+      const hover = Math.sin(state.elapsed * 5 + fairy.phase) * 3;
+      const flap = Math.sin(state.elapsed * 16 + fairy.phase) * 0.3;
+      const x = fairy.x;
+      const y = fairy.y + hover;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft fairy aura
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+      aura.addColorStop(0, fairy.wingColor);
+      aura.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate wings
+      ctx.fillStyle = fairy.wingColor;
+      ctx.save();
+      ctx.rotate(-0.5 + flap);
+      ctx.beginPath();
+      ctx.ellipse(-9, -2, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(0.5 - flap);
+      ctx.beginPath();
+      ctx.ellipse(9, -2, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Dress / body
+      ctx.fillStyle = fairy.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.lineTo(-7, 10);
+      ctx.lineTo(7, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing head
+      ctx.shadowColor = fairy.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#fff8e6";
+      ctx.beginPath();
+      ctx.arc(0, -4, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Translucent crystal cage when still trapped
+      if (fairy.status === "trapped") {
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255, 224, 138, 0.85)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 1, 16, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-6, -13);
+        ctx.lineTo(-6, 15);
+        ctx.moveTo(6, -13);
+        ctx.lineTo(6, 15);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     clearCanvas();
     drawBackground();
@@ -488,6 +631,7 @@
     drawStartMarker();
     drawGoalMarker();
     drawFireflies();
+    drawFairies();
     drawPlayerTrail();
     drawPlayer();
   }
