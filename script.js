@@ -179,12 +179,15 @@
         { col: 7, row: 1, color: "#ffe08a", wing: "rgba(255, 240, 180, 0.8)" },
         { col: 2, row: 7, color: "#7ef9c8", wing: "rgba(182, 255, 232, 0.8)" },
         { col: 13, row: 2, color: "#ff9ed2", wing: "rgba(255, 200, 232, 0.8)" },
+        { col: 12, row: 5, color: "#6ef3ff", wing: "rgba(182, 248, 255, 0.8)" },
       ],
       switches: [
+        { id: "aqua", col: 1, row: 5, color: "#6ef3ff" },
         { id: "gold", col: 5, row: 5, color: "#ffe08a" },
         { id: "rose", col: 10, row: 1, color: "#ff9ed2" },
       ],
       barriers: [
+        { id: "aqua", col: 6, row: 3, color: "#6ef3ff" },
         { id: "gold", col: 9, row: 5, color: "#ffe08a" },
         { id: "rose", col: 14, row: 6, color: "#ff9ed2" },
       ],
