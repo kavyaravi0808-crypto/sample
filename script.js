@@ -277,6 +277,8 @@
       mode: "title", // "title" | "playing" | "complete" | "gameover"
       score: 0,
       points: 0,
+      levelStartPoints: 0,
+      levelCompleted: false,
       crystalsCollected: 0,
       lives: 3,
       timeLeft: null,
@@ -393,7 +395,7 @@
   // ---------------------------------------------------------------------------
   // Input & UI Controls
   // ---------------------------------------------------------------------------
-  function loadLevel(index) {
+  function loadLevel(index, resetTotalScore = false) {
     currentLevelIndex = index;
     const level = LEVELS[currentLevelIndex];
     START_TILE = level.start;
@@ -402,7 +404,11 @@
     MAZE_LAYOUT = level.layout;
 
     state.score = 0;
-    state.points = 0;
+    state.levelCompleted = false;
+    if (resetTotalScore) {
+      state.points = 0;
+    }
+    state.levelStartPoints = state.points;
     state.crystalsCollected = 0;
     state.lives = 3;
     state.timeLeft = typeof level.timeLimit === "number" ? level.timeLimit : null;
@@ -419,7 +425,9 @@
   }
 
   function retryLevel() {
-    loadLevel(currentLevelIndex);
+    // Restore score to the start of this level to prevent duplicate points on retry
+    state.points = state.levelStartPoints;
+    loadLevel(currentLevelIndex, false);
     state.mode = "playing";
     gameOverOverlay.classList.add("is-hidden");
   }
@@ -433,7 +441,7 @@
   function advanceToNextLevel() {
     const hasNext = currentLevelIndex + 1 < LEVELS.length;
     const targetIndex = hasNext ? currentLevelIndex + 1 : 0;
-    loadLevel(targetIndex);
+    loadLevel(targetIndex, !hasNext);
     state.mode = "playing";
     levelCompleteOverlay.classList.add("is-hidden");
   }
@@ -470,7 +478,7 @@
   }
 
   function startGame() {
-    loadLevel(0);
+    loadLevel(0, true);
     state.mode = "playing";
     startOverlay.classList.add("is-hidden");
     levelCompleteOverlay.classList.add("is-hidden");
@@ -495,14 +503,14 @@
       energyPillEl.hidden = true;
     }
 
+    pointsPillEl.hidden = false;
+    pointsEl.textContent = String(state.points);
+
     if (crystals.length > 0) {
       crystalsPillEl.hidden = false;
-      pointsPillEl.hidden = false;
       crystalsEl.textContent = `${state.crystalsCollected} / ${crystals.length}`;
-      pointsEl.textContent = String(state.points);
     } else {
       crystalsPillEl.hidden = true;
-      pointsPillEl.hidden = true;
     }
   }
 
@@ -678,18 +686,24 @@
       if (distToPortal < 32 || playerAtPortal) {
         fairy.status = "rescued";
         state.score += 1;
+        state.points += 100;
+        spawnCrystalBurst(portalX, portalY, "#ffe08a");
         updateHUD();
 
-        if (state.score >= fairies.length) {
+        if (!state.levelCompleted && state.score >= fairies.length) {
+          state.levelCompleted = true;
+          state.points += 250;
+          updateHUD();
+
           state.mode = "complete";
           const level = LEVELS[currentLevelIndex];
           const hasNext = currentLevelIndex + 1 < LEVELS.length;
 
-          completeEyebrowEl.textContent = level.eyebrow;
-          completeTitleEl.textContent = hasNext ? "Congratulations!" : "All Levels Complete!";
+          completeEyebrowEl.textContent = `${level.name} Cleared (+250 Bonus)`;
+          completeTitleEl.textContent = hasNext ? "Congratulations!" : "Fairy Kingdom Saved!";
           completeMessageEl.textContent = hasNext
-            ? `You rescued ${state.score === 1 ? "the fairy" : "all the fairies"} in ${level.name}. Ready for ${LEVELS[currentLevelIndex + 1].name}?`
-            : "Incredible work, guardian! You rescued every trapped fairy across the realm.";
+            ? `Total Score: ${state.points} pts · Ready for ${LEVELS[currentLevelIndex + 1].name}?`
+            : `Incredible work, guardian! You completed all 4 levels with a final score of ${state.points} pts!`;
           nextLevelButton.querySelector(".btn-text").textContent = hasNext ? "Next Level" : "Play Again";
           levelCompleteOverlay.classList.remove("is-hidden");
         }
