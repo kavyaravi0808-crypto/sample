@@ -166,9 +166,9 @@
       ],
     },
     {
-      name: "Level 4: Shadow Citadel",
-      eyebrow: "Shadow Citadel Conquered",
-      theme: "cave",
+      name: "Level 4: Fairy Kingdom",
+      eyebrow: "Fairy Kingdom Saved",
+      theme: "kingdom",
       timeLimit: 100,
       maxEnergy: 130,
       moveEnergyDrain: 2.0,
@@ -889,6 +889,10 @@
       sky.addColorStop(0, "#050612");
       sky.addColorStop(0.5, "#120c29");
       sky.addColorStop(1, "#081c2c");
+    } else if (theme === "kingdom") {
+      sky.addColorStop(0, "#1c1240");
+      sky.addColorStop(0.5, "#3d1d54");
+      sky.addColorStop(1, "#5e3358");
     } else {
       sky.addColorStop(0, "#0b1230");
       sky.addColorStop(0.5, "#171c42");
@@ -934,7 +938,9 @@
   }
 
   function drawMaze() {
-    const isCave = LEVELS[currentLevelIndex].theme === "cave";
+    const theme = LEVELS[currentLevelIndex].theme || "forest";
+    const isCave = theme === "cave";
+    const isKingdom = theme === "kingdom";
 
     for (let row = 0; row < MAZE_LAYOUT.length; row++) {
       for (let col = 0; col < MAZE_LAYOUT[row].length; col++) {
@@ -943,7 +949,10 @@
 
         if (MAZE_LAYOUT[row][col] === 1) {
           const wallGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
-          if (isCave) {
+          if (isKingdom) {
+            wallGrad.addColorStop(0, "#68407a");
+            wallGrad.addColorStop(1, "#2f1b45");
+          } else if (isCave) {
             wallGrad.addColorStop(0, "#291e4a");
             wallGrad.addColorStop(1, "#120d26");
           } else {
@@ -954,17 +963,34 @@
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
           // Glowing rim along top edge
-          ctx.fillStyle = isCave
-            ? "rgba(110, 243, 255, 0.36)"
-            : "rgba(126, 249, 200, 0.34)";
+          ctx.fillStyle = isKingdom
+            ? "rgba(255, 224, 138, 0.52)"
+            : isCave
+              ? "rgba(110, 243, 255, 0.36)"
+              : "rgba(126, 249, 200, 0.34)";
           ctx.fillRect(x + 4, y + 3, TILE_SIZE - 8, 4);
 
           // Subtle inner border
-          ctx.strokeStyle = isCave
-            ? "rgba(197, 155, 255, 0.25)"
-            : "rgba(255, 224, 138, 0.18)";
+          ctx.strokeStyle = isKingdom
+            ? "rgba(255, 196, 226, 0.42)"
+            : isCave
+              ? "rgba(197, 155, 255, 0.25)"
+              : "rgba(255, 224, 138, 0.18)";
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+
+          // Glowing royal lantern ornament on select kingdom walls
+          if (isKingdom && (row * 5 + col * 3) % 4 === 0) {
+            const lanternPulse = 0.75 + 0.25 * Math.sin(state.elapsed * 3.5 + row + col);
+            ctx.save();
+            ctx.fillStyle = (row + col) % 2 === 0 ? "#ffe08a" : "#ff9ed2";
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = 12 * lanternPulse;
+            ctx.beginPath();
+            ctx.arc(x + TILE_SIZE * 0.5, y + TILE_SIZE * 0.52, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
 
           // Crystal decorations on select cave walls
           if (isCave && (row * 7 + col * 3) % 5 === 0) {
@@ -978,7 +1004,26 @@
           }
         } else {
           // Pathway tiles
-          if (isCave) {
+          if (isKingdom) {
+            ctx.fillStyle =
+              (row + col) % 2 === 0
+                ? "rgba(255, 232, 244, 0.16)"
+                : "rgba(210, 178, 255, 0.12)";
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+            // Delicate golden courtyard diamond inlay
+            if ((row + col) % 2 === 0) {
+              ctx.strokeStyle = "rgba(255, 224, 138, 0.22)";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(x + TILE_SIZE / 2, y + 18);
+              ctx.lineTo(x + TILE_SIZE - 18, y + TILE_SIZE / 2);
+              ctx.lineTo(x + TILE_SIZE / 2, y + TILE_SIZE - 18);
+              ctx.lineTo(x + 18, y + TILE_SIZE / 2);
+              ctx.closePath();
+              ctx.stroke();
+            }
+          } else if (isCave) {
             ctx.fillStyle =
               (row + col) % 2 === 0
                 ? "rgba(20, 24, 58, 0.65)"
@@ -1039,26 +1084,46 @@
   function drawGoalMarker() {
     const cx = (GOAL_TILE.col + 0.5) * TILE_SIZE;
     const cy = (GOAL_TILE.row + 0.5) * TILE_SIZE;
+    const isKingdom = LEVELS[currentLevelIndex].theme === "kingdom";
     const pulse = 1 + Math.sin(state.elapsed * 4) * 0.12;
 
     ctx.save();
-    // Golden sanctuary glow
-    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 28 * pulse);
-    glow.addColorStop(0, "rgba(255, 232, 140, 0.65)");
+    // Grand aura glow
+    const glowRadius = (isKingdom ? 36 : 28) * pulse;
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, glowRadius);
+    glow.addColorStop(0, isKingdom ? "rgba(255, 210, 240, 0.8)" : "rgba(255, 232, 140, 0.65)");
+    glow.addColorStop(0.55, "rgba(255, 210, 120, 0.3)");
     glow.addColorStop(1, "rgba(255, 196, 92, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2);
+    ctx.arc(cx, cy, glowRadius, 0, Math.PI * 2);
     ctx.fill();
 
     // Glowing ring
     ctx.strokeStyle = "#ffe08a";
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = isKingdom ? 3 : 2.5;
     ctx.beginPath();
-    ctx.arc(cx, cy, 18 * pulse, 0, Math.PI * 2);
+    ctx.arc(cx, cy, (isKingdom ? 22 : 18) * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Trapped fairy diamond emblem
+    // Extra ornate outer ring & orbiting stars for the Fairy Kingdom grand portal
+    if (isKingdom) {
+      ctx.strokeStyle = "rgba(255, 158, 210, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 4; i++) {
+        const a = state.elapsed * 2.2 + (i * Math.PI) / 2;
+        ctx.fillStyle = "#fff9e2";
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Fairy diamond emblem
     ctx.fillStyle = "#fff4cf";
     ctx.beginPath();
     ctx.moveTo(cx, cy - 10);
@@ -1071,7 +1136,7 @@
     ctx.fillStyle = "#ffe08a";
     ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("GOAL", cx, cy + 26);
+    ctx.fillText(isKingdom ? "PORTAL" : "GOAL", cx, cy + 28);
     ctx.restore();
   }
 
